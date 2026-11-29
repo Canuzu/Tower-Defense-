@@ -161,6 +161,21 @@ export class Renderer {
   insetTop = 0;
   /** horizontal camera nudge (css px) the HUD asks for so a selected tower stays visible beside its panel */
   panTarget = 0;
+  /** cinematic camera (boss moments): zoom factor about the world point camX / camY */
+  private camZ = 1;
+  private camX = 0;
+  private camY = 0;
+  /** scale / origin are the zoomed ones right now (inside render) */
+  private inZoom = false;
+  private cine: Cine | null = null;
+  /** renderer time of the last cinematic (they never chain back to back) */
+  private lastCine = -99;
+  /** letterbox bars, 0..1 */
+  private bars = 0;
+  /** game-time multiplier for slow motion; the App scales the simulation step by it */
+  timeScale = 1;
+  /** where the most recent star shattered (world): the final blow of a game */
+  readonly lastPop = { x: WORLD_W / 2, y: WORLD_H / 2 };
   private pan = 0;
   private dt = 0;
   private crates: (Crate & { landed: boolean })[] = [];
@@ -258,6 +273,10 @@ export class Renderer {
     this.selected = null;
     this.ghost = null;
     this.pan = this.panTarget = 0;
+    this.cine = null;
+    this.camZ = 1;
+    this.timeScale = 1;
+    this.bars = 0;
     this.layout();
     if (g && g.map.id !== this.mapId) this.dropMap();
     // start fetching the extended painting right away (it arrives while the HUD builds)
@@ -271,11 +290,82 @@ export class Renderer {
   }
 
   screenToWorld(x: number, y: number) {
-    return { x: (x - this.ox) / this.scale, y: (y - this.oy) / this.scale };
+    const { s, ox, oy } = this.cam();
+    return { x: (x - ox) / s, y: (y - oy) / s };
   }
 
   worldToScreen(x: number, y: number) {
-    return { x: x * this.scale + this.ox, y: y * this.scale + this.oy };
+    const { s, ox, oy } = this.cam();
+    return { x: x * s + ox, y: y * s + oy };
+  }
+
+  /** Scale and origin as the player sees them (the cinematic zoom included). */
+  private readonly camTmp = { s: 1, ox: 0, oy: 0 };
+  private cam() {
+    const c = this.camTmp;
+    const z = this.inZoom ? 1 : this.camZ;
+    c.s = this.scale * z;
+    c.ox = this.ox + this.camX * this.scale * (1 - z);
+    c.oy = this.oy + this.camY * this.scale * (1 - z);
+    return c;
+  }
+
+  /**
+   * A cinematic moment: the camera eases in on world point (x, y), holds, and eases back, while the
+   * game runs at `slow` speed and letterbox bars slide in. Off with reduce-motion / reduced
+   * effects (returns false), and at most one every few seconds so freeplay boss waves stay calm.
+   */
+  cinematic(x: number, y: number, o: { zoom: number; inT: number; hold: number; outT: number; slow?: number; bars?: boolean; force?: boolean; gap?: number }): boolean {
+    if (motionOff() || this.reducedEffects || !this.game) return false;
+    // `gap`: seconds since the previous one (default 5); `force` cuts into a running one
+    if (!o.force && (this.cine || this.time - this.lastCine < (o.gap ?? 5))) return false;
+    // keep the focus inside the visible map so the zoom never shows anything past its edges
+    const v = this.viewRect();
+    const m = 60;
+    const cx = Math.min(Math.max(x, Math.max(0, v.x0) + m), Math.min(WORLD_W, v.x1) - m);
+    const cy = Math.min(Math.max(y, Math.max(0, v.y0) + m), Math.min(WORLD_H, v.y1) - m);
+    this.lastCine = this.time;
+    this.cine = { x: cx, y: cy, zoom: o.zoom, inT: o.inT, hold: o.hold, outT: o.outT, slow: o.slow ?? 1, bars: !!o.bars, t: 0 };
+    return true;
+  }
+
+  /** Advances the cinematic (real time): camera zoom, slow motion and letterbox. */
+  private updateCine(dt: number) {
+    const c = this.cine;
+    if (!c) {
+      this.camZ = 1;
+      this.timeScale = 1;
+      this.bars = Math.max(0, this.bars - dt * 4);
+      return;
+    }
+    c.t += dt;
+    const out = c.t - c.inT - c.hold;
+    let k: number;
+    if (c.t < c.inT) k = easeOutCubic(c.t / c.inT);
+    else if (out < 0) k = 1;
+    else if (out < c.outT) k = 1 - easeInOutCubic(out / c.outT);
+    else {
+      this.cine = null;
+      k = 0;
+    }
+    this.camZ = 1 + (c.zoom - 1) * k;
+    this.camX = c.x;
+    this.camY = c.y;
+    // slow motion eases back a little ahead of the camera so the game never feels stuck
+    this.timeScale = 1 - (1 - c.slow) * Math.min(1, k * 1.15);
+    this.bars = c.bars ? Math.max(this.bars, k) : Math.max(0, this.bars - dt * 4);
+  }
+
+  /** Cinematic letterbox bars (screen space). */
+  private drawBars(ctx: CanvasRenderingContext2D) {
+    if (this.bars <= 0.001) return;
+    const h = Math.round(Math.min(this.viewH * 0.09, 64) * this.bars);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.fillStyle = '#07040d';
+    ctx.globalAlpha = 0.92;
+    ctx.fillRect(0, 0, this.viewW, h);
+    ctx.fillRect(0, this.viewH - h, this.viewW, h);
+    ctx.globalAlpha = 1;
   }
 
   private ensureMap() {
@@ -382,6 +472,9 @@ export class Renderer {
   render(dt: number) {
     const ctx = this.ctx;
     const g = this.game;
+    this.updateCine(dt);
+    // effects run in game time: slow motion slows the shards and sparks too
+    dt *= this.timeScale;
     this.time += dt;
     this.dt = dt;
     this.updatePan(dt);
@@ -410,7 +503,33 @@ export class Renderer {
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     if (!g) return;
     this.ensureMap();
+    // cinematic camera (boss moments): zoom about a world point for this frame only. The map
+    // prerender above keeps its unzoomed size; scale / origin are swapped while the scene draws so
+    // every draw path (and worldToScreen) sees the zoomed view, then put back.
+    const z = this.camZ;
+    if (z === 1) {
+      this.drawScene(ctx, g, dt);
+      return;
+    }
+    const s0 = this.scale;
+    const ox0 = this.ox;
+    const oy0 = this.oy;
+    this.ox = ox0 + this.camX * s0 * (1 - z);
+    this.oy = oy0 + this.camY * s0 * (1 - z);
+    this.scale = s0 * z;
+    this.inZoom = true;
+    try {
+      this.drawScene(ctx, g, dt);
+    } finally {
+      this.scale = s0;
+      this.ox = ox0;
+      this.oy = oy0;
+      this.inZoom = false;
+    }
+  }
 
+  /** Everything in the world plus the screen-space overlays, with the current camera. */
+  private drawScene(ctx: CanvasRenderingContext2D, g: Game, dt: number) {
     let sx = 0;
     let sy = 0;
     if (this.shakeT > 0) {
@@ -520,6 +639,7 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
     this.drawLeakVignette(ctx, dt);
+    this.drawBars(ctx);
   }
 
   /**
@@ -1960,3 +2080,18 @@ export function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.arcTo(x, y, x + w, y, rr);
   ctx.closePath();
 }
+
+interface Cine {
+  x: number;
+  y: number;
+  zoom: number;
+  inT: number;
+  hold: number;
+  outT: number;
+  slow: number;
+  bars: boolean;
+  t: number;
+}
+
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);

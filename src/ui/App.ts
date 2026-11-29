@@ -241,7 +241,8 @@ export class App {
       }
     }
     if (this.scene === 'game' && this.game) {
-      this.game.update(dt);
+      // boss moments run the game in slow motion for a beat (the renderer's cinematic camera)
+      this.game.update(dt * this.renderer.timeScale);
       this.hud?.update(dt);
       this.statTimer -= dt;
       if (this.statTimer <= 0) {
@@ -1065,6 +1066,16 @@ export class App {
     saveProfile(p);
     // daily runs are never saved; don't wipe the player's normal game on the same map/difficulty
     if (!g.config.challenge) clearGame(g.map.id, g.config.difficulty);
+    // the final blow first: slow motion on the last shattered star, then the result screen
+    const r = this.renderer;
+    const wait = r.cinematic(r.lastPop.x, r.lastPop.y, { zoom: 1.28, inT: 0.3, hold: 0.75, outT: 0.6, slow: 0.18, bars: true, force: true }) ? 1150 : 0;
+    if (wait) {
+      haptic('heavy');
+      setTimeout(() => this.game === g && this.hud && this.showVictory(g, first), wait);
+    } else this.showVictory(g, first);
+  }
+
+  private showVictory(g: Game, first: boolean) {
     const hud = this.hud!;
     const d = g.config.difficulty;
     const medal = !g.config.challenge && MEDAL[d] ? uiIcon(MEDAL[d], MEDAL_EMOJI[d], 'medal-pop') : null;

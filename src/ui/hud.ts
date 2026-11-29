@@ -567,7 +567,11 @@ export class Hud {
       }),
       g.events.on('boss', (e) => {
         // the intro banner only plays the very first time the player meets this boss type
-        if (this.host.firstBoss(e.type)) this.stage.show({ kind: 'boss', text: tr(e.def.name).toUpperCase(), sub: tr(e.def.desc), color: 'red', icon: img(starPortraitUrl(e.type as GloopId), 'ico') });
+        if (this.host.firstBoss(e.type)) {
+          this.stage.show({ kind: 'boss', text: tr(e.def.name).toUpperCase(), sub: tr(e.def.desc), color: 'red', icon: img(starPortraitUrl(e.type as GloopId), 'ico') });
+          // first meeting: letterbox and the camera leans in on its entrance while the game slows
+          this.renderer.cinematic(e.x, e.y, { zoom: 1.18, inT: 0.5, hold: 1.0, outT: 0.7, slow: 0.45, bars: true });
+        }
         haptic('heavy');
       }),
       g.events.on('hint', (text) => {

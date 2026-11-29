@@ -79,6 +79,8 @@ export function makePresentation(r: Renderer): FxSink {
         popBudget = r.reducedEffects ? 8 : 24;
       }
       const m = (lastMerged = cascade(e.x, e.y, e.radius, now));
+      r.lastPop.x = e.x;
+      r.lastPop.y = e.y;
       if (e.def.boss) {
         r.shatter(e, m);
         if (m === 0) audio.play('bigpop', 1);
@@ -139,6 +141,8 @@ export function makePresentation(r: Renderer): FxSink {
       // in a game the HUD's centre stage shows it (one message at a time); the menu demo has no HUD
       if (r.onHeadline) r.onHeadline(text);
       else r.floatText(e.x, e.y - e.radius, text, '#ffffff', 22);
+      // a beat of slow motion and a camera punch on the shatter (games only, not the menu demo)
+      if (r.onHeadline) r.cinematic(e.x, e.y, { zoom: 1.22, inT: 0.2, hold: 0.55, outT: 0.6, slow: 0.2, gap: 2.5 });
       haptic('heavy');
     },
     shake(p) {
