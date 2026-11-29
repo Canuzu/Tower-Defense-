@@ -1,5 +1,5 @@
 {
-  "name": "gloop-guardians",
+  "name": "star-bandits",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "screens": "node scripts/screens.mjs",
-    "cap:sync": "npm run build && npx cap sync"
+    "cap:sync": "npm run build && npx cap sync",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.9",

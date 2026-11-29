@@ -14,7 +14,7 @@ Die Soundeffekte sind kleine Samples aus den freien CC0-Paketen von Kenney (kenn
 | **Runden** | 100 handgebaute Runden + endloser Freeplay-Modus mit steigender Boss-Stärke |
 | **Karten** | 6 Karten (Anfänger bis Experte): Waschbärwiese, Kristallmine, Frostsee, Schrottschmiede, Zuckergasse und Zwillingsflüsse mit 2 Pfaden |
 | **Modi** | Easy, Medium, Hard, Champion (1 Leben) und Sandbox |
-| **Innovation** | ⚡ **Bonds**: 12 Turm-Paare verstärken sich gegenseitig, wenn sie nah beieinander stehen (mit Vorschau beim Platzieren). 🔥 **Frenzy-Meter** (im Spiel „Turbo“): Zerschmetterte Sterne laden den Balken, dann gibt es 10 s lang +50 % Angriffstempo. **Combo-Zähler** mit Bonusgeld. |
+| **Innovation** | ⚡ **Bonds**: 12 Turm-Paare verstärken sich gegenseitig, wenn sie nah beieinander stehen (mit Vorschau beim Platzieren). 🔥 **RASEREI-Leiste** (englisch „FRENZY“): Zerschmetterte Sterne laden den Balken, dann gibt es 10 s lang +50 % Angriffstempo. **Combo-Zähler** mit Bonusgeld. |
 | **Fähigkeiten** | 17 aktive Fähigkeiten (Schrottnado, Kernschmelze, Absoluter Nullpunkt, Supersturm, Drohnenangriff, Supernova …) |
 | **Wirtschaft** | Schätze zum Antippen (der Sammler buddelt sie aus), Bank mit Zinsen, Flohmarkt, Rabatt-Auren |
 | **Meta** | Spieler-Level & XP, Freischaltungen, Medaillen pro Karte/Schwierigkeit, 🧠 **Banditen-Weisheit** (20 dauerhafte Perks), 🏅 **23 Erfolge**, 📅 **tägliche Herausforderung**, 📖 Sternenatlas, Autosave, „Runde wiederholen“ |
@@ -31,6 +31,7 @@ npm run dev          # öffnet http://localhost:5173
 - `?dev=1` (oder `#dev`) an die URL hängen: alle Karten, Türme und Helden sind sofort freigeschaltet (zum Testen).
 - `node scripts/single.mjs star-bandits.html` baut das Spiel als **eine HTML-Datei**; die Sprites lädt sie aus `dist-single/sprites/` (zum Teilen den Ordner mitgeben).
 - `npm test` startet die Simulations-Tests.
+- `npm run e2e` klickt das Spiel in einem echten Browser durch (Desktop, Handy-Touch, deutsches Menü, Speichern und Fortsetzen) und prüft dabei 29 Punkte. Startet seinen eigenen Server; Chromium über `PW_CHROMIUM=…`, sonst `/opt/pw-browsers/chromium`.
 - `BALANCE=1 npx vitest run tests/balance.test.ts` lässt einen Bot alle Karten durchspielen (Balance-Check).
 
 Steuerung am Desktop: **Leertaste** = Start/Tempo, **Q W E R T Y U I O** = Türme, **H** = Held, **, . /** = Upgrade-Pfad 1/2/3, **Tab** = Zielmodus, **Entf** = Verkaufen, **F** = Frenzy, **Esc** = Pause.

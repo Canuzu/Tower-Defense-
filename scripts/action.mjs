@@ -1,7 +1,7 @@
 // Mid-round action screenshot. Usage: node scripts/action.mjs <round> <out.png> [w] [h] [map] [waitMs]
 import { chromium } from 'playwright-core';
 const [round = '45', out = 'screens/action.png', w = '1280', hgt = '720', map = 'meadow', wait = '4000'] = process.argv.slice(2);
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: +w, height: +hgt }, deviceScaleFactor: 1 });
 const logs = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(m.type() + ': ' + m.text()); });

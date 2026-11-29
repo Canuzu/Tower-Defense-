@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 const base = process.argv[2] ?? 'http://localhost:5173';
 const [w, h, dpr] = (process.argv[3] ?? '844,390,3').split(',').map(Number);
 const caps = (process.argv[4] ?? '2,3').split(',').map(Number);
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 for (const cap of caps) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
