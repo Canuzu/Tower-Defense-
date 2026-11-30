@@ -6,3 +6,4 @@ screens/
 dist-single
 art/.jobs.lock
 __pycache__/
+web-test/
