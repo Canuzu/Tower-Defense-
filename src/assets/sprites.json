@@ -452,6 +452,13 @@
   "ay": 0.8248,
   "foot": 0.6139
  },
+ "m_autumn": {
+  "file": "sprites/m_autumn.webp",
+  "w": 2400,
+  "h": 1357,
+  "ax": 0,
+  "ay": 0
+ },
  "m_candy": {
   "file": "sprites/m_candy.webp",
   "w": 2400,
@@ -461,6 +468,20 @@
  },
  "m_caverns": {
   "file": "sprites/m_caverns.webp",
+  "w": 2400,
+  "h": 1357,
+  "ax": 0,
+  "ay": 0
+ },
+ "m_crossing": {
+  "file": "sprites/m_crossing.webp",
+  "w": 2400,
+  "h": 1357,
+  "ax": 0,
+  "ay": 0
+ },
+ "m_drift": {
+  "file": "sprites/m_drift.webp",
   "w": 2400,
   "h": 1357,
   "ax": 0,
@@ -480,6 +501,13 @@
   "ax": 0,
   "ay": 0
  },
+ "m_magma": {
+  "file": "sprites/m_magma.webp",
+  "w": 2400,
+  "h": 1357,
+  "ax": 0,
+  "ay": 0
+ },
  "m_meadow": {
   "file": "sprites/m_meadow.webp",
   "w": 2400,
@@ -489,6 +517,20 @@
  },
  "m_rivers": {
   "file": "sprites/m_rivers.webp",
+  "w": 2400,
+  "h": 1357,
+  "ax": 0,
+  "ay": 0
+ },
+ "m_spiral": {
+  "file": "sprites/m_spiral.webp",
+  "w": 2400,
+  "h": 1357,
+  "ax": 0,
+  "ay": 0
+ },
+ "m_tunnels": {
+  "file": "sprites/m_tunnels.webp",
   "w": 2400,
   "h": 1357,
   "ax": 0,

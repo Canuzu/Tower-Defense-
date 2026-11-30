@@ -46,6 +46,12 @@ export interface MapDef {
   seed: number;
   /** number of medals on the previous map required to unlock */
   unlockMedals: number;
+  /**
+   * Moving paths: the track switches between route groups (indices into `paths`) every `every`
+   * rounds; stars only use the active group, the other routes are closed off. Towers can't be
+   * placed on any route.
+   */
+  shift?: { every: number; groups: number[][] };
 }
 
 const meadow: MapDef = {
@@ -254,5 +260,210 @@ const candy: MapDef = {
   ],
 };
 
-export const MAPS: MapDef[] = [meadow, caverns, fjord, forge, candy, rivers];
+const autumn: MapDef = {
+  id: 'autumn',
+  name: 'Autumn Grove',
+  tier: 'Intermediate',
+  theme: 'meadow',
+  desc: 'Golden leaves and a winding path with three deep bends. Lots of room on the inside.',
+  pathWidth: 58,
+  seed: 83,
+  unlockMedals: 0,
+  paths: [
+    [
+      [-60, 450], [200, 450], [290, 370], [295, 180], [380, 100], [610, 100], [695, 180], [700, 700], [785, 785],
+      [1000, 785], [1085, 700], [1090, 260], [1170, 175], [1390, 175], [1475, 260], [1480, 540], [1545, 620],
+      [1660, 625],
+    ],
+  ],
+  obstacles: [
+    { kind: 'pond', x: 497, y: 452, r: 92, ry: 62, blocks: true },
+    { kind: 'tree', x: 488, y: 690, r: 55, blocks: true },
+    { kind: 'tree', x: 893, y: 440, r: 60, blocks: true },
+    { kind: 'tree', x: 1285, y: 520, r: 58, blocks: true },
+    { kind: 'tree', x: 92, y: 150, r: 56, blocks: true },
+    { kind: 'tree', x: 100, y: 770, r: 58, blocks: true },
+    { kind: 'tree', x: 1330, y: 810, r: 52, blocks: true },
+    { kind: 'tree', x: 1545, y: 85, r: 50, blocks: true },
+    { kind: 'tree', x: 890, y: 95, r: 50, blocks: true },
+    { kind: 'bush', x: 485, y: 255, r: 30, blocks: true },
+    { kind: 'bush', x: 1285, y: 335, r: 30, blocks: true },
+    { kind: 'bush', x: 215, y: 610, r: 30, blocks: true },
+    { kind: 'rock', x: 893, y: 640, r: 28, blocks: true },
+    { kind: 'rock', x: 1560, y: 400, r: 28, blocks: true },
+    { kind: 'stump', x: 610, y: 565, r: 23, blocks: true },
+    { kind: 'mushroom', x: 1190, y: 700, r: 18, blocks: true },
+  ],
+};
+
+const tunnels: MapDef = {
+  id: 'tunnels',
+  name: 'Echo Tunnels',
+  tier: 'Advanced',
+  theme: 'cave',
+  desc: 'The miners flip the rail switch every few rounds: stars take the upper or the lower tunnel.',
+  pathWidth: 56,
+  seed: 89,
+  unlockMedals: 1,
+  shift: { every: 3, groups: [[0], [1]] },
+  paths: [
+    [
+      [-60, 450], [230, 450], [310, 370], [310, 200], [390, 120], [790, 120], [870, 200], [870, 370], [950, 450],
+      [1230, 450], [1310, 370], [1310, 210], [1390, 130], [1660, 130],
+    ],
+    [
+      [-60, 450], [230, 450], [310, 530], [310, 700], [390, 780], [790, 780], [870, 700], [870, 530], [950, 450],
+      [1230, 450], [1310, 370], [1310, 210], [1390, 130], [1660, 130],
+    ],
+  ],
+  obstacles: [
+    { kind: 'crystal', x: 590, y: 450, r: 50, blocks: true },
+    { kind: 'pit', x: 590, y: 290, r: 62, blocks: true },
+    { kind: 'pit', x: 1090, y: 260, r: 64, blocks: true },
+    { kind: 'crystal', x: 590, y: 620, r: 44, blocks: true },
+    { kind: 'crystal', x: 1090, y: 680, r: 46, blocks: true },
+    { kind: 'crystal', x: 1500, y: 420, r: 42, blocks: true },
+    { kind: 'crystal', x: 85, y: 200, r: 40, blocks: true },
+    { kind: 'boulder', x: 1500, y: 720, r: 42, blocks: true },
+    { kind: 'boulder', x: 90, y: 720, r: 40, blocks: true },
+    { kind: 'rock', x: 150, y: 340, r: 17, blocks: true },
+    { kind: 'rock', x: 1540, y: 560, r: 30, blocks: true },
+    { kind: 'mushroom', x: 1090, y: 520, r: 20, blocks: true },
+    { kind: 'mushroom', x: 440, y: 450, r: 20, blocks: true },
+  ],
+};
+
+const drift: MapDef = {
+  id: 'drift',
+  name: 'Snowdrift Pass',
+  tier: 'Advanced',
+  theme: 'snow',
+  desc: 'Snowdrifts close one way at a time: the long loop around the lake or the short dash across.',
+  pathWidth: 56,
+  seed: 97,
+  unlockMedals: 1,
+  shift: { every: 3, groups: [[0], [1]] },
+  paths: [
+    [
+      [-60, 230], [400, 230], [480, 310], [480, 610], [560, 690], [1040, 690], [1120, 610], [1120, 310], [1200, 230],
+      [1660, 230],
+    ],
+    [[-60, 230], [400, 230], [800, 230], [1200, 230], [1660, 230]],
+  ],
+  obstacles: [
+    { kind: 'ice', x: 800, y: 462, r: 160, ry: 100, blocks: true },
+    { kind: 'pine', x: 100, y: 90, r: 44, blocks: true },
+    { kind: 'pine', x: 250, y: 430, r: 46, blocks: true },
+    { kind: 'pine', x: 140, y: 700, r: 46, blocks: true },
+    { kind: 'pine', x: 700, y: 92, r: 44, blocks: true },
+    { kind: 'pine', x: 1500, y: 90, r: 44, blocks: true },
+    { kind: 'pine', x: 1440, y: 460, r: 46, blocks: true },
+    { kind: 'pine', x: 1340, y: 790, r: 46, blocks: true },
+    { kind: 'pine', x: 330, y: 810, r: 44, blocks: true },
+    { kind: 'pine', x: 800, y: 822, r: 46, blocks: true },
+    { kind: 'snowman', x: 1300, y: 540, r: 30, blocks: true },
+    { kind: 'rock', x: 600, y: 812, r: 30, blocks: true },
+    { kind: 'rock', x: 1060, y: 92, r: 30, ry: 18, rot: -0.35, blocks: true },
+    { kind: 'ice', x: 1520, y: 660, r: 92, ry: 56, blocks: true, rot: -0.06 },
+  ],
+};
+
+const crossing: MapDef = {
+  id: 'crossing',
+  name: 'Willow Crossing',
+  tier: 'Advanced',
+  theme: 'river',
+  desc: 'Two forest tracks cross right in the middle. One bandit there reaches both.',
+  pathWidth: 54,
+  seed: 101,
+  unlockMedals: 2,
+  paths: [
+    [[-60, 160], [360, 160], [440, 240], [1160, 660], [1240, 740], [1660, 740]],
+    [[-60, 740], [360, 740], [440, 660], [1160, 240], [1240, 160], [1660, 160]],
+  ],
+  obstacles: [
+    { kind: 'water', x: 150, y: 450, r: 150, ry: 92, rot: Math.PI / 2, blocks: true },
+    { kind: 'water', x: 1450, y: 450, r: 150, ry: 92, rot: Math.PI / 2, blocks: true },
+    { kind: 'water', x: 800, y: 105, r: 175, ry: 52, blocks: true },
+    { kind: 'water', x: 800, y: 795, r: 175, ry: 52, blocks: true },
+    { kind: 'tree', x: 800, y: 292, r: 50, blocks: true },
+    { kind: 'tree', x: 800, y: 608, r: 50, blocks: true },
+    { kind: 'tree', x: 60, y: 60, r: 50, blocks: true },
+    { kind: 'tree', x: 1540, y: 60, r: 50, blocks: true },
+    { kind: 'tree', x: 60, y: 845, r: 50, blocks: true },
+    { kind: 'tree', x: 1540, y: 845, r: 50, blocks: true },
+    { kind: 'rock', x: 470, y: 450, r: 28, blocks: true },
+    { kind: 'rock', x: 1130, y: 450, r: 28, blocks: true },
+    { kind: 'bush', x: 560, y: 60, r: 34, blocks: true },
+    { kind: 'bush', x: 1040, y: 845, r: 34, blocks: true },
+  ],
+};
+
+const spiral: MapDef = {
+  id: 'spiral',
+  name: 'Lollipop Spiral',
+  tier: 'Expert',
+  theme: 'candy',
+  desc: 'A long sugar spiral that ends at the giant cookie. Long track, but cramped spots.',
+  pathWidth: 54,
+  seed: 107,
+  unlockMedals: 2,
+  paths: [
+    [
+      [-60, 110], [1390, 110], [1480, 195], [1485, 700], [1400, 790], [200, 790], [115, 705], [115, 360], [200, 275],
+      [1150, 275], [1235, 360], [1240, 540], [1155, 625], [560, 625], [480, 560], [490, 470], [580, 445], [700, 445],
+    ],
+  ],
+  obstacles: [
+    { kind: 'choco', x: 862, y: 450, r: 112, ry: 112, blocks: true },
+    { kind: 'gumdrop', x: 1100, y: 450, r: 27, blocks: true },
+    { kind: 'gumdrop', x: 400, y: 192, r: 27, blocks: true },
+    { kind: 'cupcake', x: 800, y: 192, r: 34, blocks: true },
+    { kind: 'gumdrop', x: 1200, y: 192, r: 27, blocks: true },
+    { kind: 'cupcake', x: 300, y: 707, r: 36, blocks: true },
+    { kind: 'lollipop', x: 700, y: 707, r: 38, blocks: true },
+    { kind: 'gumdrop', x: 1100, y: 707, r: 27, blocks: true },
+    { kind: 'lollipop', x: 1362, y: 450, r: 47, blocks: true },
+    { kind: 'cupcake', x: 280, y: 470, r: 40, blocks: true },
+    { kind: 'gumdrop', x: 1560, y: 850, r: 28, blocks: true },
+    { kind: 'lollipop', x: 1560, y: 40, r: 30, blocks: true },
+    { kind: 'gumdrop', x: 40, y: 860, r: 28, blocks: true },
+  ],
+};
+
+const magma: MapDef = {
+  id: 'magma',
+  name: 'Magma Junction',
+  tier: 'Expert',
+  theme: 'lava',
+  desc: 'Two scorching tracks merge in the middle of the foundry. Stars come from both sides.',
+  pathWidth: 56,
+  seed: 113,
+  unlockMedals: 3,
+  paths: [
+    [
+      [-60, 170], [520, 170], [600, 250], [600, 370], [680, 450], [1100, 450], [1180, 530], [1180, 700], [1260, 780],
+      [1660, 780],
+    ],
+    [
+      [-60, 730], [520, 730], [600, 650], [600, 530], [680, 450], [1100, 450], [1180, 530], [1180, 700], [1260, 780],
+      [1660, 780],
+    ],
+  ],
+  obstacles: [
+    { kind: 'lava', x: 300, y: 450, r: 150, ry: 95, blocks: true, rot: -0.05 },
+    { kind: 'lava', x: 900, y: 250, r: 140, ry: 85, blocks: true, rot: 0.1 },
+    { kind: 'lava', x: 900, y: 655, r: 140, ry: 85, blocks: true, rot: -0.08 },
+    { kind: 'lava', x: 1410, y: 330, r: 150, ry: 98, blocks: true, rot: 0.06 },
+    { kind: 'vent', x: 1450, y: 610, r: 30, blocks: true },
+    { kind: 'vent', x: 210, y: 70, r: 30, blocks: true },
+    { kind: 'boulder', x: 70, y: 845, r: 45, blocks: true },
+    { kind: 'boulder', x: 1550, y: 60, r: 46, blocks: true },
+    { kind: 'rock', x: 780, y: 830, r: 28, blocks: true },
+    { kind: 'rock', x: 1010, y: 70, r: 32, blocks: true },
+    { kind: 'rock', x: 1260, y: 620, r: 20, blocks: true },
+  ],
+};
+
+export const MAPS: MapDef[] = [meadow, caverns, fjord, forge, candy, rivers, autumn, tunnels, drift, crossing, spiral, magma];
 export const MAP_BY_ID: Record<string, MapDef> = Object.fromEntries(MAPS.map((m) => [m.id, m]));

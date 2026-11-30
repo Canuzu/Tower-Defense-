@@ -581,6 +581,13 @@ export class Hud {
           haptic('medium');
         } else if (phase === 'start') haptic('heavy');
       }),
+      g.events.on('pathShift', ({ soon }) => {
+        if (soon) this.tips.show({ text: tr('The route switches! Next round the stars take the glowing path.'), ms: 4200, icon: 'fast' });
+        else {
+          this.stage.show({ kind: 'unlock', text: tr('Route switch').toUpperCase(), sub: tr('The stars take another route now. The closed one is barricaded.'), color: 'gold', icon: uiIcon('fast', '🔀') });
+          haptic('medium');
+        }
+      }),
       g.events.on('duoUnlocked', (d) => {
         this.stage.show({ kind: 'unlock', text: tr('Bond finale: {name}', { name: tr(d.def.name) }).toUpperCase(), sub: tr(d.def.desc), color: 'gold', icon: uiIcon('crown', '👑') });
         this.tips.show({ text: tr('Both bandits of a Bond are maxed out: their Duo move is in the ability dock!'), ms: 4200 });

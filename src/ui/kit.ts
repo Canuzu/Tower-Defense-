@@ -575,7 +575,7 @@ export function undoBar(host: HTMLElement, text: string, onUndo: () => void, ms 
 // ------------------------------------------------------------------------------------------- level rewards
 
 /** Player level that opens each map. */
-export const MAP_LEVEL: Record<string, number> = { meadow: 1, caverns: 2, fjord: 3, forge: 4, candy: 5, rivers: 6 };
+export const MAP_LEVEL: Record<string, number> = { meadow: 1, caverns: 2, fjord: 3, forge: 4, candy: 5, rivers: 6, autumn: 7, tunnels: 8, drift: 9, crossing: 10, spiral: 11, magma: 12 };
 
 export type RewardKind = 'bandit' | 'hero' | 'map' | 'wisdom';
 

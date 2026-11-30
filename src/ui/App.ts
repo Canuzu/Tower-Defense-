@@ -634,6 +634,7 @@ export class App {
         { class: 'setup-desc anim-rise', style: '--i:2' },
         t(m.desc),
         MAP_EVENTS[m.id] ? h('span', { class: 'setup-event' }, ' ', t('Every 5th round: {name}', { name: t(MAP_EVENTS[m.id].name) })) : null,
+        m.shift ? h('span', { class: 'setup-event' }, ' ', t('Moving paths: the route switches every {n} rounds.', { n: m.shift.every })) : null,
       ),
       h('div', { class: 'roster well anim-rise', style: '--i:3' }, h('div', { class: 'roster-head' }, h('span', { class: 't-up' }, t('Bandits')), chip(null, `${unlockedCount}/${TOWER_ORDER.length}`)), roster),
     );

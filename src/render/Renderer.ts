@@ -1,3 +1,4 @@
+import { drawRoutes } from './routes';
 import type { Game } from '../game/Game';
 import { DUO_WINDUP } from '../game/duos';
 import type { Tower } from '../game/Tower';
@@ -674,6 +675,9 @@ export class Renderer {
       this.ambient.update(dt, this.time, this.particles, this.reducedEffects);
       this.ambient.drawGround(ctx, this.time);
     } else this.drawMapAnim(ctx, g);
+
+    // moving paths: closed routes and their barricades
+    if (g.map.shift) drawRoutes(ctx, g, this.time);
 
     // traps
     for (const tw of g.towers) {

@@ -42,6 +42,8 @@ export interface GameEvents extends Record<string, unknown> {
   mapEvent: { phase: 'warn' | 'start' | 'end'; def: MapEventDef };
   /** a Bond pair's Duo move became available for the first time this game */
   duoUnlocked: DuoPair;
+  /** moving paths: the route switches (soon = announced at the end of the round before) */
+  pathShift: { routes: number[]; soon: boolean };
 }
 
 export interface ChallengeDef {
@@ -713,6 +715,32 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------------------------
+  // Moving paths
+  // ------------------------------------------------------------------------------------------
+
+  /** Route indices (into `paths`) the stars use in `round`: all of them unless the map shifts. */
+  routesFor(round = this.round): number[] {
+    const sh = this.map.shift;
+    if (!sh) return this.allRoutes;
+    return sh.groups[Math.floor((Math.max(1, round) - 1) / sh.every) % sh.groups.length];
+  }
+
+  /** Is route `pi` open this round? */
+  routeOpen(pi: number): boolean {
+    return !this.map.shift || this.routesFor().includes(pi);
+  }
+
+  private get allRoutes(): number[] {
+    return (this._allRoutes ??= this.paths.map((_, i) => i));
+  }
+  private _allRoutes: number[] | null = null;
+
+  /** Does the route change between `round` and the next one? */
+  shiftsAfter(round: number): boolean {
+    return !!this.map.shift && this.routesFor(round).join() !== this.routesFor(round + 1).join();
+  }
+
+  // ------------------------------------------------------------------------------------------
   // Rounds
   // ------------------------------------------------------------------------------------------
 
@@ -740,6 +768,9 @@ export class Game {
       this.mapEvent = { def: ev, t: 0, active: false };
       this.eventHit = new WeakSet();
       this.events.emit('mapEvent', { phase: 'warn', def: ev });
+    }
+    if (this.shiftsAfter(this.round - 1) && this.round > this.diff.startRound) {
+      this.events.emit('pathShift', { routes: this.routesFor(), soon: false });
     }
     if (def.hint && !this.hintsShown.has(this.round)) {
       this.hintsShown.add(this.round);
@@ -871,6 +902,7 @@ export class Game {
     // advance first: roundEnd listeners save the game, and a save must resume at the *next* round
     this.round++;
     this.events.emit('roundEnd', { round: n, bonus });
+    if (this.shiftsAfter(n)) this.events.emit('pathShift', { routes: this.routesFor(), soon: true });
     if (n >= this.lastRound && !this.won && !this.sandbox) {
       this.won = true;
       this.fx.sound('victory');
@@ -978,7 +1010,8 @@ export class Game {
   // ------------------------------------------------------------------------------------------
 
   spawn(type: GloopId, opts: { camo?: boolean; regrow?: boolean; fortified?: boolean; pathIndex?: number; dist?: number } = {}): Enemy {
-    const pi = opts.pathIndex ?? this.spawnCounter++ % this.paths.length;
+    const routes = this.routesFor();
+    const pi = opts.pathIndex ?? routes[this.spawnCounter++ % routes.length];
     const def = GLOOPS[type];
     const laneMax = Math.max(0, this.map.pathWidth / 2 - def.radius - 4);
     const e = new Enemy(this.nextId++, type, pi, opts.dist ?? 0, {
@@ -1739,6 +1772,7 @@ export class Game {
     let best = { pathIndex: 0, dist: 0 };
     let bd = Infinity;
     this.paths.forEach((p, pi) => {
+      if (!this.routeOpen(pi)) return;
       const d = p.distanceTo(t.x, t.y);
       if (d < bd) {
         bd = d;
@@ -1907,13 +1941,15 @@ export class Game {
   }
 
   private fireTrap(t: Tower, a: TrapAttack): boolean {
-    if (!this.roundActive || !t.trapSpots.length) return false;
+    // moving paths: only lay traps on routes the stars use this round
+    const spots = this.map.shift ? t.trapSpots.filter((s) => this.routeOpen(s.pathIndex)) : t.trapSpots;
+    if (!this.roundActive || !spots.length) return false;
     const mine = t.traps.filter((tr) => tr.attackId === a.id);
     if (mine.length >= a.max) return false;
     // prefer spots not already covered
-    let spot = t.trapSpots[Math.floor(Math.random() * t.trapSpots.length)];
+    let spot = spots[Math.floor(Math.random() * spots.length)];
     for (let tries = 0; tries < 6; tries++) {
-      const s = t.trapSpots[Math.floor(Math.random() * t.trapSpots.length)];
+      const s = spots[Math.floor(Math.random() * spots.length)];
       const p = this.paths[s.pathIndex];
       p.sample(s.dist, this.sample);
       const free = mine.every((m) => dist2(m.x, m.y, this.sample.x, this.sample.y) > (a.radius * 1.5) ** 2);
