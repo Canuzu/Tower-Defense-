@@ -15,6 +15,7 @@ import { Tower, defaultBuffs, type Buffs } from './Tower';
 import { Enemy, Projectile, type Drone, type Drop, type Runner, type Scheduled, type Trap } from './entities';
 import { NULL_FX, type FxSink } from './fx';
 import { SYNERGIES, SYNERGY_RANGE, synergyBetween } from './synergy';
+import { DUOS, DUO_WINDUP, duoKey, duoPower, isMaxed, type DuoPair } from './duos';
 import { PERK_BY_ID } from './perks';
 import { heroXpFor } from './heroes';
 import type { TowerStats } from './towerTypes';
@@ -38,6 +39,8 @@ export interface GameEvents extends Record<string, unknown> {
   lifeLost: number;
   /** living map event: announced at the round start, then starts and ends */
   mapEvent: { phase: 'warn' | 'start' | 'end'; def: MapEventDef };
+  /** a Bond pair's Duo move became available for the first time this game */
+  duoUnlocked: DuoPair;
 }
 
 export interface ChallengeDef {
@@ -100,6 +103,7 @@ export interface GameStats {
   bossesPopped: number;
   abilitiesUsed: number;
   goldenPopped: number;
+  duosUsed?: number;
 }
 
 interface SpawnItem {
@@ -191,6 +195,12 @@ export class Game {
   won = false;
   freeplay = false;
   hintsShown = new Set<number>();
+  /** Bond finale: unlocked Duo pairs (both bandits at tier 5), refreshed with the buffs */
+  duos: DuoPair[] = [];
+  /** Duo cooldowns by pair key */
+  duoCd = new Map<string, number>();
+  /** Bonds whose Duo move was already announced this game */
+  private duoSeen = new Set<string>();
 
   frenzyMeter = 0;
   frenzyT = 0;
@@ -602,6 +612,7 @@ export class Game {
     }
     // synergy bonds
     const r2 = this.bondRange * this.bondRange;
+    const duos: DuoPair[] = [];
     for (let i = 0; i < towers.length; i++) {
       const a = towers[i];
       if (!a.def) continue;
@@ -613,8 +624,21 @@ export class Game {
         if (dist2(a.x, a.y, b.x, b.y) > r2) continue;
         a.bonds.push({ synergyId: syn.id, other: b });
         b.bonds.push({ synergyId: syn.id, other: a });
+        if (isMaxed(a) && isMaxed(b) && DUOS[syn.id]) {
+          // the Bond's "a" bandit leads the pair (the line is drawn from it)
+          const [x, y] = syn.a === a.def.id ? [a, b] : [b, a];
+          duos.push({ key: duoKey(syn.id, a, b), def: DUOS[syn.id], a: x, b: y, color: syn.color });
+        }
       }
     }
+    for (const d of duos) {
+      if (!this.duoCd.has(d.key)) this.duoCd.set(d.key, 0);
+      if (!this.duoSeen.has(d.def.id)) {
+        this.duoSeen.add(d.def.id);
+        this.events.emit('duoUnlocked', d);
+      }
+    }
+    this.duos = duos;
     for (const t of towers) {
       if (!t.def) continue;
       const applied = new Set<string>();
@@ -1387,6 +1411,7 @@ export class Game {
 
   private updateTowers(dt: number) {
     const frenzy = this.frenzyT > 0;
+    if (this.roundActive || this.enemies.length) for (const [k, cd] of this.duoCd) if (cd > 0) this.duoCd.set(k, cd - dt);
     for (const t of this.towers) {
       t.fireAnim += dt;
       if (t.upgradeFlash > 0) t.upgradeFlash -= dt * 1.5;
@@ -2282,6 +2307,222 @@ export class Game {
     return true;
   }
 
+  // ------------------------------------------------------------------------------------------
+  // Bond finale (Duo moves)
+  // ------------------------------------------------------------------------------------------
+
+  duoReady(d: DuoPair): boolean {
+    return (this.duoCd.get(d.key) ?? 0) <= 0;
+  }
+
+  /** Fires a Duo move: the pair charges up together, then the effect lands. */
+  useDuo(d: DuoPair): boolean {
+    if (!this.duoReady(d) || this.over || !this.towers.includes(d.a) || !this.towers.includes(d.b)) return false;
+    this.duoCd.set(d.key, d.def.cooldown * (this.perks.has('abilities') ? 0.9 : 1));
+    d.a.fireAnim = 0;
+    d.b.fireAnim = 0;
+    this.stats.abilitiesUsed++;
+    this.stats.duosUsed = (this.stats.duosUsed ?? 0) + 1;
+    this.fx.duo(d.a, d.b, d.def.id, d.color);
+    this.fx.sound('ability', 1, 0.8);
+    this.scheduled.push({ at: this.time + DUO_WINDUP, fn: () => this.landDuo(d) });
+    return true;
+  }
+
+  private landDuo(d: DuoPair) {
+    const p = d.def.params;
+    const pow = duoPower(this.round);
+    const ctx: HitCtx = { tower: d.a, hitSet: null, canHitAll: true };
+    const all = () => this.enemies.filter((e) => e.alive);
+    const mx = (d.a.x + d.b.x) / 2;
+    const my = (d.a.y + d.b.y) / 2;
+    switch (d.def.id) {
+      case 'spotter': {
+        for (let i = 0; i < p.shots; i++) {
+          const from = i % 2 ? d.b : d.a;
+          this.scheduled.push({
+            at: this.time + i * 0.12,
+            fn: () => {
+              const e = this.strongestBoss() ?? this.strongest();
+              if (!e) return;
+              this.damageEnemy(e, p.damage * pow, 'normal', ctx);
+              this.fx.beam('tracer', [from.x, from.y - 20, e.x, e.y], d.color, 4);
+              this.fx.explosion(e.x, e.y, 26, 'mini');
+              this.fx.sound('snipe', 0.6);
+            },
+          });
+        }
+        break;
+      }
+      case 'shatter': {
+        const c = this.densest(p.radius) ?? { x: mx, y: my };
+        const list = this.enemiesNear(c.x, c.y, p.radius, this.tmp2).slice();
+        for (const e of list) {
+          this.applyStatus(e, { kind: 'freeze', duration: p.freeze, boss: 0.4, ignoreImmune: true }, ctx);
+          this.applyStatus(e, { kind: 'vuln', value: 2, duration: p.freeze + 3, boss: 1 }, ctx);
+        }
+        this.fx.pulse(c.x, c.y, p.radius, 'frost');
+        this.scheduled.push({
+          at: this.time + 0.7,
+          fn: () => {
+            this.areaHit(c.x, c.y, p.radius, 400, { damage: p.damage * pow, dmgType: 'normal' }, ctx);
+            this.fx.explosion(c.x, c.y, p.radius, 'frost');
+            this.fx.explosion(c.x, c.y, p.radius * 0.6, 'boom');
+            this.fx.shake(12);
+            this.fx.sound('bomb', 1, 0.8);
+          },
+        });
+        break;
+      }
+      case 'thermal': {
+        for (const e of all()) {
+          this.damageEnemy(e, p.damage * pow, 'normal', ctx);
+          if (e.alive) this.applyStatus(e, { kind: 'vuln', value: p.vuln, duration: p.duration, boss: 1 }, ctx);
+        }
+        this.fx.pulse(d.a.x, d.a.y, 1800, 'nova');
+        this.fx.pulse(d.b.x, d.b.y, 1800, 'frost');
+        this.fx.shake(8);
+        break;
+      }
+      case 'plasma': {
+        const ticks = Math.floor(p.duration / 0.25);
+        for (let i = 0; i < ticks; i++) {
+          this.scheduled.push({
+            at: this.time + i * 0.25,
+            fn: () => {
+              const list = all();
+              for (let k = 0; k < p.perTick && list.length; k++) {
+                const e = list[Math.floor(Math.random() * list.length)];
+                this.areaHit(e.x, e.y, 55, 25, { damage: p.damage * pow, dmgType: 'normal' }, ctx);
+                this.fx.beam('lightning', [e.x + rand(-60, 60), e.y - 520, e.x, e.y], d.color, 5);
+                this.fx.explosion(e.x, e.y, 50, 'arcane');
+              }
+              this.fx.sound('zap', 0.5, 0.7);
+            },
+          });
+        }
+        break;
+      }
+      case 'pollination': {
+        const cash = Math.round(p.cash + this.round * p.perRound);
+        this.earn(cash);
+        this.fx.cash(mx, my - 40, cash);
+        this.fx.sound('cash', 1, 0.8);
+        for (const o of this.towers) o.timed.push({ rateMul: p.mul, until: this.time + p.duration, source: 'duo:' + d.def.id });
+        this.fx.pulse(mx, my, 1800, 'nova');
+        break;
+      }
+      case 'stingquill': {
+        for (let i = 0; i < p.count; i++) {
+          this.scheduled.push({
+            at: this.time + (i / p.count) * p.duration,
+            fn: () => {
+              const list = all();
+              if (!list.length) return;
+              const e = list[Math.floor(Math.random() * list.length)];
+              const x = e.x + rand(-14, 14);
+              const y = e.y + rand(-14, 14);
+              this.areaHit(x, y, 24, p.pierce, { damage: p.damage * pow, dmgType: 'normal' }, ctx);
+              this.fx.beam('strike', [x - 80, y - 320, x, y], d.color, 2);
+            },
+          });
+        }
+        break;
+      }
+      case 'napalm': {
+        for (const e of all()) {
+          this.damageEnemy(e, p.damage * pow, 'normal', ctx);
+          if (e.alive) this.applyStatus(e, { kind: 'burn', dps: p.burn * pow, duration: p.duration, boss: 1, dmgType: 'normal' }, ctx);
+          if (Math.random() < 0.35) this.fx.explosion(e.x, e.y, 46, 'fire');
+        }
+        this.fx.pulse(mx, my, 1800, 'quake');
+        this.fx.shake(14);
+        this.fx.sound('bomb', 1, 0.7);
+        break;
+      }
+      case 'lightningrod': {
+        const targets = all()
+          .sort((a, b) => b.def.tier - a.def.tier || b.hp - a.hp)
+          .slice(0, p.targets);
+        let px = d.b.x;
+        let py = d.b.y - 30;
+        for (const e of targets) {
+          this.damageEnemy(e, p.damage * pow, 'normal', ctx);
+          if (e.alive) this.applyStatus(e, { kind: 'stun', duration: p.stun, boss: 0.3 }, ctx);
+          this.fx.beam('lightning', [px, py, e.x, e.y], d.color, 6);
+          this.fx.beam('orbital', [e.x, e.y - 700, e.x, e.y], '#e0fbff', 10);
+          this.fx.explosion(e.x, e.y, 40, 'arcane');
+          px = e.x;
+          py = e.y;
+        }
+        this.fx.shake(10);
+        this.fx.sound('zap', 1, 0.6);
+        break;
+      }
+      case 'superconductor': {
+        for (const e of all()) {
+          this.applyStatus(e, { kind: 'freeze', duration: p.duration, boss: p.bossMul, ignoreImmune: true }, ctx);
+          this.applyStatus(e, { kind: 'vuln', value: 2, duration: p.duration + 2, boss: 1 }, ctx);
+        }
+        this.fx.pulse(mx, my, 1800, 'frost');
+        this.fx.pulse(mx, my, 900, 'shock');
+        this.fx.sound('freeze', 1, 0.8);
+        break;
+      }
+      case 'harvestguard': {
+        for (const e of all()) {
+          if (!e.def.boss) e.dist = Math.max(0, e.dist - p.push);
+          this.applyStatus(e, { kind: 'stun', duration: p.stun, boss: 0.3 }, ctx);
+        }
+        const cash = Math.round(p.cash * pow);
+        this.earn(cash);
+        this.fx.cash(mx, my - 40, cash);
+        this.fx.pulse(mx, my, 1800, 'slam');
+        this.fx.shake(10);
+        this.fx.sound('cash', 1, 0.8);
+        break;
+      }
+      case 'packhunt': {
+        for (const o of this.towers) o.timed.push({ rateMul: p.mul, until: this.time + p.duration, source: 'duo:' + d.def.id });
+        this.fx.pulse(mx, my, 1800, 'nova');
+        break;
+      }
+      case 'honeyfox': {
+        for (let i = 0; i < p.count; i++) {
+          const from = i % 2 ? d.b : d.a;
+          this.scheduled.push({
+            at: this.time + (i / p.count) * p.duration,
+            fn: () => {
+              const list = all();
+              if (!list.length) return;
+              const e = list[Math.floor(Math.random() * list.length)];
+              this.areaHit(e.x, e.y, 40, 8, { damage: p.damage * pow, dmgType: 'normal', statuses: [{ kind: 'burn', dps: p.burn * pow, duration: 4, boss: 1, dmgType: 'normal' }] }, ctx);
+              this.fx.beam('tracer', [from.x, from.y - 30, e.x, e.y], d.color, 3);
+              this.fx.explosion(e.x, e.y, 36, 'fire');
+            },
+          });
+        }
+        break;
+      }
+    }
+    this.fx.duoLand(d.a, d.b, d.def.id, d.color);
+  }
+
+  /** Centre of the biggest crowd of stars (within `r`), or null with no stars. */
+  private densest(r: number): { x: number; y: number } | null {
+    let best: Enemy | null = null;
+    let bestN = -1;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const n = this.enemiesNear(e.x, e.y, r, this.tmp2).length + (e.def.boss ? 4 : 0);
+      if (n > bestN) {
+        bestN = n;
+        best = e;
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  }
+
   private strongest(): Enemy | null {
     let best: Enemy | null = null;
     for (const e of this.enemies) {
@@ -2359,6 +2600,8 @@ export class Game {
       g.initTower(t);
     }
     for (let r = 1; r < s.round; r++) g.hintsShown.add(r);
+    // Duos of a saved game are already known: no unlock fanfare on continue
+    g.recomputeBuffs();
     return g;
   }
 }

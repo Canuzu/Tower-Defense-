@@ -3,13 +3,14 @@ import type { Tower } from '../game/Tower';
 import type { Renderer } from '../render/Renderer';
 import { TOWERS } from '../game/towers';
 import { HEROES, heroXpFor, MAX_HERO_LEVEL, type HeroId } from '../game/heroes';
-import { canTier, computeStats, type TowerId, type AbilityDef } from '../game/towerTypes';
+import { canTier, computeStats, type TowerId } from '../game/towerTypes';
 import { TARGET_PRIORITIES, type TargetPriority } from '../game/types';
 import { FOOTPRINT_K } from '../game/Game';
 import { WORLD_H, WORLD_W } from '../game/maps';
 import { spoolW } from '../render/towerView';
 import { starCenterY, starScale } from '../render/starView';
 import { SYNERGIES } from '../game/synergy';
+import { DUOS } from '../game/duos';
 import { GLOOP_ORDER, GLOOPS, type GloopId } from '../game/gloops';
 import { towerIconUrl, abilityIconUrl, heroStage } from '../render/art';
 import { formatNum } from '../core/math';
@@ -197,7 +198,7 @@ export class Hud {
   private dockReady = false;
   private dockRO: ResizeObserver | null = null;
   private abilityKey = '';
-  private abilityBtns: { el: HTMLElement; cd: HTMLElement; n: HTMLElement; time: HTMLElement; id: string; towers: Tower[]; ab: AbilityDef; state: string }[] = [];
+  private abilityBtns: { el: HTMLElement; cd: HTMLElement; n: HTMLElement; time: HTMLElement; id: string; group: { cooldown: number; cds: () => number[] }; state: string }[] = [];
   /** raccoon types already announced as "new tier unlockable" this game */
   private unlockAnnounced = new Set<TowerId>();
   private destroyed = false;
@@ -579,6 +580,19 @@ export class Hud {
           this.stage.show({ kind: 'unlock', text: tr(def.name).toUpperCase(), sub: tr(def.desc), color: def.good ? 'gold' : 'red', icon: uiIcon(def.good ? 'star' : 'fast', def.good ? '✨' : '⚠') });
           haptic('medium');
         } else if (phase === 'start') haptic('heavy');
+      }),
+      g.events.on('duoUnlocked', (d) => {
+        this.stage.show({ kind: 'unlock', text: tr('Bond finale: {name}', { name: tr(d.def.name) }).toUpperCase(), sub: tr(d.def.desc), color: 'gold', icon: uiIcon('crown', '👑') });
+        this.tips.show({ text: tr('Both bandits of a Bond are maxed out: their Duo move is in the ability dock!'), ms: 4200 });
+        // show the new button even if the player keeps the dock folded (not saved as a preference)
+        if (!this.dockOpen) {
+          this.dockOpen = true;
+          toggle(this.dockEl, 'open', true);
+          this.dockEl.querySelector('.dock-tab')?.setAttribute('aria-expanded', 'true');
+          this.syncDockH();
+        }
+        haptic('heavy');
+        audio.play('levelup', 0.8);
       }),
       g.events.on('hint', (text) => {
         if (this.tutorialStep >= 0 && this.tutorialStep < 2 && g.round === 1) return;
@@ -1192,6 +1206,14 @@ export class Hud {
         const syn = SYNERGIES.find((s) => s.id === b.synergyId)!;
         const isA = t.def?.id === syn.a;
         bonds.append(h('span', { class: 'bond', style: `--bc:${syn.color}`, title: tr(isA ? syn.descA : syn.descB) }, uiIcon('bond', '⚡', 'bond-ico'), h('span', null, h('b', null, tr(syn.name)), ' ' + tr(isA ? syn.descA : syn.descB))));
+        // Bond finale: what both bandits at tier 5 unlock (teaser until then)
+        const duo = DUOS[syn.id];
+        if (duo) {
+          const on = this.game.duos.some((d) => d.def.id === syn.id && (d.a === t || d.b === t));
+          bonds.append(
+            h('span', { class: 'bond duo-line' + (on ? ' on' : ''), style: `--bc:${syn.color}`, title: tr(duo.desc) }, h('span', { class: 'duo-ico' }, on ? '👑' : '🔒'), h('span', null, h('b', null, tr('Duo') + ': ' + tr(duo.name)), ' ' + (on ? tr(duo.desc) : tr('Both bandits at tier 5')))),
+          );
+        }
       }
       body.append(bonds);
     }
@@ -1456,7 +1478,7 @@ export class Hud {
     }
     // bandit XP and unlocked tiers change the lock rows (round ends, unlocking)
     const prog = t.def && this.progression ? `${this.host.progress.xp(t.def.id)}|${[0, 1, 2].map((p) => this.game.upgradeLimit(t, p)).join('')}` : '';
-    const key = `${t.id}|${t.tiers.join('')}|${t.heroLevel}|${t.priority}|${t.camo}|${t.bonds.map((b) => b.synergyId).join(',')}|${prog}`;
+    const key = `${t.id}|${t.tiers.join('')}|${t.heroLevel}|${t.priority}|${t.camo}|${t.bonds.map((b) => b.synergyId).join(',')}|${this.game.duos.length}|${prog}`;
     if (key !== this.panelKey || this.panelFor !== t) {
       this.panelKey = key;
       this.buildPanel(t);
@@ -1700,38 +1722,56 @@ export class Hud {
 
   private updateAbilities() {
     const g = this.game;
-    const groups = new Map<string, { ab: AbilityDef; towers: Tower[] }>();
+    type Group = { id: string; name: string; desc: string; cooldown: number; cds: () => number[]; size: number; keys: string[]; towers: Tower[]; duo?: { a: string; b: string; color: string } };
+    const groups = new Map<string, Group>();
+    // Bond finales first: they are the rarest and the loudest
+    for (const d of g.duos) {
+      const id = 'duo:' + d.def.id;
+      let gr = groups.get(id);
+      if (!gr) {
+        const keys: string[] = [];
+        groups.set(id, (gr = { id, name: d.def.name, desc: d.def.desc, cooldown: d.def.cooldown, size: 0, keys, towers: [], cds: () => keys.map((k) => g.duoCd.get(k) ?? 0), duo: { a: d.a.def!.id, b: d.b.def!.id, color: d.color } }));
+      }
+      gr.keys.push(d.key);
+      gr.size++;
+    }
     for (const t of g.towers) {
       for (const ab of t.stats.abilities) {
         let gr = groups.get(ab.id);
-        if (!gr) groups.set(ab.id, (gr = { ab, towers: [] }));
+        if (!gr) {
+          const towers: Tower[] = [];
+          groups.set(ab.id, (gr = { id: ab.id, name: ab.name, desc: ab.desc, cooldown: ab.cooldown, size: 0, keys: [], towers, cds: () => towers.map((x) => x.abilityCd.get(ab.id) ?? 0) }));
+        }
         gr.towers.push(t);
+        gr.size++;
       }
     }
-    const key = [...groups.entries()].map(([id, gr]) => id + gr.towers.length).join('|');
+    const key = [...groups.values()].map((gr) => gr.id + gr.size).join('|');
     if (key !== this.abilityKey) {
       this.abilityKey = key;
       clear(this.abilitiesEl);
       this.abilityBtns = [];
-      for (const [id, gr] of groups) {
-        const url = abilityIconUrl(id);
+      for (const gr of groups.values()) {
         const cd = h('div', { class: 'cd' });
         const time = h('div', { class: 'time' });
         const n = h('div', { class: 'n hidden' });
-        const el = h(
-          'button',
-          { class: 'ability anim-pop', type: 'button', title: `${tr(gr.ab.name)}: ${tr(gr.ab.desc)}`, 'aria-label': tr(gr.ab.name) },
-          url ? img(url, 'ab-ico') : h('span', { class: 'ab-emoji' }, gr.ab.icon),
-          cd,
-          time,
-          n,
-        );
+        let face: HTMLElement;
+        if (gr.duo) {
+          // two portraits side by side on a golden medal: the pair that fires it
+          face = h('span', { class: 'duo-face', style: `--duo:${gr.duo.color}` }, img(towerPortraitUrl(gr.duo.a), 'duo-l'), img(towerPortraitUrl(gr.duo.b), 'duo-r'));
+        } else {
+          const url = abilityIconUrl(gr.id);
+          const ab = gr.towers[0].stats.abilities.find((a) => a.id === gr.id)!;
+          face = url ? img(url, 'ab-ico') : h('span', { class: 'ab-emoji' }, ab.icon);
+        }
+        const name = tr(gr.name);
+        const el = h('button', { class: 'ability anim-pop' + (gr.duo ? ' duo' : ''), type: 'button', title: `${gr.duo ? tr('Duo') + ' · ' : ''}${name}: ${tr(gr.desc)}`, 'aria-label': name }, face, cd, time, n);
         el.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
-          this.useAbility(id);
+          this.useAbility(gr.id);
         });
         this.abilitiesEl.append(el);
-        this.abilityBtns.push({ el, cd, n, time, id, towers: gr.towers, ab: gr.ab, state: '' });
+        this.abilityBtns.push({ el, cd, n, time, id: gr.id, group: gr, state: '' });
       }
       toggle(this.dockEl, 'hidden', groups.size === 0);
       setText(this.dockCount, String(groups.size));
@@ -1741,12 +1781,12 @@ export class Hud {
     for (const b of this.abilityBtns) {
       let best = Infinity;
       let ready = 0;
-      for (const t of b.towers) {
-        const c = t.abilityCd.get(b.id) ?? 0;
+      const cds = b.group.cds();
+      for (const c of cds) {
         if (c <= 0) ready++;
         best = Math.min(best, c);
       }
-      const frac = ready > 0 ? 0 : Math.min(1, best / b.ab.cooldown);
+      const frac = ready > 0 ? 0 : Math.min(1, best / b.group.cooldown);
       const state = ready > 0 ? 'ready' : 'cooling';
       if (state !== b.state) {
         if (state === 'ready' && b.state) {
@@ -1760,8 +1800,8 @@ export class Hud {
       }
       b.cd.style.setProperty('--cd', `${(frac * 360).toFixed(0)}deg`);
       setText(b.time, ready ? '' : `${Math.ceil(best)}`);
-      toggle(b.n, 'hidden', b.towers.length < 2);
-      if (b.towers.length > 1) setText(b.n, `${ready}/${b.towers.length}`);
+      toggle(b.n, 'hidden', cds.length < 2);
+      if (cds.length > 1) setText(b.n, `${ready}/${cds.length}`);
       if (ready > 0) anyReady = true;
     }
     // the collapsed tab glows while something is ready to fire
@@ -1772,15 +1812,23 @@ export class Hud {
   }
 
   private useAbility(id: string) {
-    const b = this.abilityBtns.find((x) => x.id === id);
-    if (!b) return;
-    const t = b.towers.find((x) => (x.abilityCd.get(id) ?? 0) <= 0);
+    const g = this.game;
+    if (id.startsWith('duo:')) {
+      const d = g.duos.find((x) => 'duo:' + x.def.id === id && g.duoReady(x));
+      if (!d || !g.useDuo(d)) {
+        audio.play('error');
+        return;
+      }
+      this.stage.show({ kind: 'unlock', text: tr(d.def.name).toUpperCase(), sub: tr('Duo move!'), color: 'gold', icon: uiIcon('crown', '👑') });
+      return;
+    }
+    const t = g.towers.find((x) => x.stats.abilities.some((a) => a.id === id) && (x.abilityCd.get(id) ?? 0) <= 0);
     if (!t) {
       audio.play('error');
       return;
     }
     const ab = t.stats.abilities.find((a) => a.id === id)!;
-    if (this.game.useAbility(t, ab)) this.stage.show({ kind: 'action', text: tr(ab.name).toUpperCase(), color: 'blue' });
+    if (g.useAbility(t, ab)) this.stage.show({ kind: 'action', text: tr(ab.name).toUpperCase(), color: 'blue' });
   }
 
   /**

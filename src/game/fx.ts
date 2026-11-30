@@ -54,6 +54,10 @@ export interface FxSink {
   upgrade(t: Tower): void;
   sell(t: Tower): void;
   freezeHit(e: Enemy): void;
+  /** Bond finale: the two bandits charge up together (the effect lands after Game.DUO_WINDUP) */
+  duo(a: Tower, b: Tower, id: string, color: string): void;
+  /** Bond finale: the Duo move lands */
+  duoLand(a: Tower, b: Tower, id: string, color: string): void;
 }
 
 const noop = () => {};
@@ -75,4 +79,6 @@ export const NULL_FX: FxSink = {
   upgrade: noop,
   sell: noop,
   freezeHit: noop,
+  duo: noop,
+  duoLand: noop,
 };

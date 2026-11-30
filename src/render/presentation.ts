@@ -174,6 +174,16 @@ export function makePresentation(r: Renderer): FxSink {
       audio.play('sell', 0.8);
       haptic('light');
     },
+    duo(a, b, _id, color) {
+      r.duo(a, b, color);
+      // the camera leans in on the pair while they charge up
+      if (r.onHeadline) r.cinematic((a.x + b.x) / 2, (a.y + b.y) / 2, { zoom: 1.14, inT: 0.25, hold: 0.5, outT: 0.55, slow: 0.4, gap: 1.5 });
+      haptic('heavy');
+    },
+    duoLand(a, b, _id, color) {
+      r.duoLand(a, b, color);
+      r.shake(8);
+    },
     freezeHit(e: Enemy) {
       if (Math.random() < 0.4) r.sparkles(e.x, e.y, 1, '#e8fbff', 8);
     },

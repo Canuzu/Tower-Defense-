@@ -236,6 +236,37 @@ await scenario('Continue: a saved game resumes from the menu', {}, async (page) 
   check('continue restores round and bandits', s.round === 2 && s.towers === 2, JSON.stringify(s));
 });
 
+await scenario('Bond finale: two maxed bonded bandits unlock a Duo move in the dock', {}, async (page) => {
+  await startFirstMap(page, 0, '?dev=1');
+  await page.evaluate(() => {
+    const g = window.__app.game;
+    g.cash = 1e6;
+    // a Spike + Hoot pair next to each other, both at tier 5
+    for (let y = 160; y < 820; y += 40) {
+      for (let x = 160; x < 1400; x += 40) {
+        if (!g.canPlace(40, x, y) || !g.canPlace(40, x + 110, y)) continue;
+        const a = g.placeTower('spike', x, y);
+        const b = a && g.placeTower('hoot', x + 110, y);
+        if (a && b) {
+          for (const t of [a, b]) { t.tiers = [5, 0, 0]; t.refreshStats(); }
+          g.recomputeBuffs();
+          return;
+        }
+      }
+    }
+  });
+  await page.locator('.ability.duo').waitFor({ timeout: 4000 });
+  check('the Duo button shows in the ability dock', (await page.locator('.ability.duo.ready').count()) === 1);
+  check('the unlock is announced', (await page.locator('.stage').filter({ hasText: /BOND/i }).count()) > 0);
+  await page.evaluate(() => { const g = window.__app.game; g.startRound(); });
+  await page.waitForTimeout(400);
+  await page.locator('.ability.duo').dispatchEvent('pointerdown');
+  await page.waitForTimeout(1200);
+  const used = await page.evaluate(() => window.__app.game.stats.duosUsed ?? 0);
+  check('tapping it fires the Duo move', used === 1, `duosUsed=${used}`);
+  check('then it cools down', (await page.locator('.ability.duo.cooling').count()) === 1);
+});
+
 await browser.close();
 await server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

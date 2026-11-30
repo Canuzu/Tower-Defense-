@@ -3330,6 +3330,24 @@ html.reduce-fx .badge {
   font-weight: 800;
 }
 
+.bond.duo-line {
+  margin-left: 14px;
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.bond.duo-line.on {
+  opacity: 1;
+  border-style: solid;
+  box-shadow: 0 0 10px rgba(255, 210, 60, 0.55);
+}
+
+.bond .duo-ico {
+  flex: none;
+  font-size: 1.05em;
+  line-height: 1.3;
+}
+
 .ufoot {
   display: flex;
   gap: 6px;
@@ -3638,6 +3656,70 @@ html.reduce-fx .badge {
   line-height: 1;
   -webkit-text-stroke: 2.5px var(--c-ink);
   paint-order: stroke fill;
+}
+
+/* Bond finale: two portraits on a gold medal with the Bond's colour as a rim */
+.ability.duo {
+  width: calc(var(--ab-s) * 1.22);
+  height: calc(var(--ab-s) * 1.22);
+}
+
+.ability .duo-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: var(--bw) solid var(--c-ink);
+  background: radial-gradient(circle at 50% 35%, #fff6cf, #ffd23c 55%, #d98a00);
+  box-shadow: inset 0 0 0 3px var(--duo, #ffd23c);
+  overflow: hidden;
+}
+
+.ability .duo-face img {
+  position: absolute;
+  bottom: 2%;
+  width: 66%;
+  height: 66%;
+  object-fit: contain;
+  transition: filter 0.25s;
+}
+
+.ability .duo-face .duo-l {
+  left: -4%;
+}
+
+.ability .duo-face .duo-r {
+  right: -4%;
+  transform: scaleX(-1);
+}
+
+.ability.duo.cooling .duo-face img {
+  filter: grayscale(0.85) brightness(0.72);
+}
+
+.ability.duo.ready::before {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--c-ink), 0 0 18px 6px rgba(255, 210, 60, 0.95);
+}
+
+.ability.duo::after {
+  content: 'DUO';
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  transform: translateX(-50%);
+  padding: 1px 6px 2px;
+  border-radius: var(--r-pill);
+  border: 2px solid var(--c-ink);
+  background: linear-gradient(#ff8fd0, #d23ca0);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  -webkit-text-stroke: 2px var(--c-ink);
+  paint-order: stroke fill;
+  pointer-events: none;
 }
 
 .ability.cooling .ab-ico {

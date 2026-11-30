@@ -1,4 +1,5 @@
 import type { Game } from '../game/Game';
+import { DUO_WINDUP } from '../game/duos';
 import type { Tower } from '../game/Tower';
 import type { Enemy, Projectile } from '../game/entities';
 import { WORLD_H, WORLD_W } from '../game/maps';
@@ -182,6 +183,8 @@ export class Renderer {
   private pan = 0;
   private dt = 0;
   private crates: (Crate & { landed: boolean })[] = [];
+  /** Bond finale: running Duo animations (charge-up link between the pair, then the burst) */
+  private duoFx: { a: Tower; b: Tower; color: string; t: number }[] = [];
   private fxQueue: Scheduled[] = [];
   private zEnemies: Enemy[] = [];
   private zTowers: Tower[] = [];
@@ -272,6 +275,7 @@ export class Renderer {
     this.particles.clear();
     this.beams = [];
     this.crates = [];
+    this.duoFx = [];
     this.fxQueue = [];
     this.selected = null;
     this.ghost = null;
@@ -719,6 +723,7 @@ export class Renderer {
 
     // beams
     this.drawBeams(ctx);
+    if (this.duoFx.length) this.drawDuoFx(ctx, dt);
 
     // particles
     this.particles.draw(ctx, this.scale, res, tx, ty);
@@ -946,7 +951,9 @@ export class Renderer {
         seen.add(key);
         const syn = SYNERGIES.find((s) => s.id === b.synergyId)!;
         const focus = this.selected === tw || this.selected === b.other;
-        this.drawBondLine(ctx, tw.x, tw.y - 14, b.other.x, b.other.y - 14, syn.color, focus ? 1 : 0.45);
+        const duo = g.duos.find((d) => (d.a === tw && d.b === b.other) || (d.b === tw && d.a === b.other));
+        if (duo) this.drawDuoBond(ctx, duo.a, duo.b, syn.color, g.duoReady(duo));
+        else this.drawBondLine(ctx, tw.x, tw.y - 14, b.other.x, b.other.y - 14, syn.color, focus ? 1 : 0.45);
       }
     }
   }
@@ -980,6 +987,139 @@ export class Renderer {
       ctx.drawImage(glow, x - 7, y - 7, 14, 14);
     }
     ctx.restore();
+  }
+
+  /**
+   * Bond of a maxed pair (Duo unlocked): a braided double line with a golden core. While the Duo
+   * move is ready it pulses and a crown of sparks sits on the middle, so it reads as "fire me".
+   */
+  private drawDuoBond(ctx: CanvasRenderingContext2D, a: Tower, b: Tower, color: string, ready: boolean) {
+    const x0 = a.x;
+    const y0 = a.y - 14;
+    const x1 = b.x;
+    const y1 = b.y - 14;
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const nx = -(y1 - y0) / len;
+    const ny = (x1 - x0) / len;
+    const pulse = ready && !motionOff() ? 0.75 + Math.sin(this.time * 5) * 0.25 : 0.6;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.35 * pulse;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    // two strands braided around the line
+    const n = Math.max(8, Math.floor(len / 14));
+    for (const [col, ph] of [[color, 0], ['#ffe27a', Math.PI]] as const) {
+      ctx.globalAlpha = 0.85 * pulse;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const f = i / n;
+        const w = Math.sin(f * Math.PI) * 6 * Math.sin(f * len * 0.05 - this.time * 6 + ph);
+        const x = x0 + (x1 - x0) * f + nx * w;
+        const y = y0 + (y1 - y0) * f + ny * w;
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+    if (ready) {
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      const glow = glowSprite('#ffe27a');
+      const r = 16 + pulse * 8;
+      ctx.globalAlpha = pulse;
+      ctx.drawImage(glow, mx - r, my - r, r * 2, r * 2);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(glowSprite('#ffffff'), mx - 5, my - 5, 10, 10);
+      if (!this.reducedEffects && Math.random() < 0.15) this.particles.spawn(PK.Star, mx + rand(-10, 10), my + rand(-6, 6), { vy: -40, life: 0.6, size: 4, color: '#ffe27a', vr: 3 });
+    }
+    ctx.restore();
+  }
+
+  /** Bond finale charge-up: two energy orbs race from the bandits and collide in the middle. */
+  duo(a: Tower, b: Tower, color: string) {
+    this.duoFx.push({ a, b, color, t: 0 });
+    for (const tw of [a, b]) {
+      const S = spoolW(tw.radius);
+      this.particles.spawn(PK.GroundRing, tw.x, tw.y + S * 0.12, { life: 0.6, size: S * 0.3, size2: S * 1.6, color });
+      if (!this.reducedEffects) this.sparkles(tw.x, tw.y - 30, 10, '#ffe27a', 24);
+    }
+  }
+
+  /** Bond finale lands: a flash and a double ring where the orbs met. */
+  duoLand(a: Tower, b: Tower, color: string) {
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2 - 14;
+    this.particles.spawn(PK.Flash, mx, my, { life: 0.35, size: 30, size2: 120, color: '#ffffff' });
+    this.particles.spawn(PK.Ring, mx, my, { life: 0.6, size: 10, size2: 320, color: '#ffe27a' });
+    this.particles.spawn(PK.Ring, mx, my, { life: 0.9, size: 10, size2: 520, color });
+    if (!this.reducedEffects) this.confetti(mx, my, 24);
+  }
+
+  private drawDuoFx(ctx: CanvasRenderingContext2D, dt: number) {
+    const W = DUO_WINDUP;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of this.duoFx) {
+      f.t += dt;
+      const { a, b } = f;
+      const x0 = a.x;
+      const y0 = a.y - 30;
+      const x1 = b.x;
+      const y1 = b.y - 30;
+      const mx = (x0 + x1) / 2;
+      const my = (y0 + y1) / 2;
+      const k = Math.min(1, f.t / W);
+      const e = k * k;
+      // the beam grows from both ends towards the middle
+      ctx.globalAlpha = 0.9;
+      ctx.lineCap = 'round';
+      for (const [w, col] of [[16, f.color], [5, '#ffffff']] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w * (0.5 + e * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + (mx - x0) * e, y0 + (my - y0) * e);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 + (mx - x1) * e, y1 + (my - y1) * e);
+        ctx.stroke();
+      }
+      // the two orbs at the beam heads
+      const glow = glowSprite(f.color);
+      for (const [sx, sy] of [[x0, y0], [x1, y1]]) {
+        const ox = sx + (mx - sx) * e;
+        const oy = sy + (my - sy) * e;
+        const r = 18 + e * 22;
+        ctx.globalAlpha = 1;
+        ctx.drawImage(glow, ox - r, oy - r, r * 2, r * 2);
+        ctx.drawImage(glowSprite('#ffffff'), ox - r * 0.35, oy - r * 0.35, r * 0.7, r * 0.7);
+      }
+      // after the meeting point: a fading star burst
+      if (f.t > W) {
+        const q = Math.min(1, (f.t - W) / 0.5);
+        const r = 60 + q * 160;
+        ctx.globalAlpha = 1 - q;
+        ctx.drawImage(glowSprite('#ffe27a'), mx - r, my - r, r * 2, r * 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * TAU + f.t;
+          ctx.moveTo(mx + Math.cos(ang) * r * 0.2, my + Math.sin(ang) * r * 0.2);
+          ctx.lineTo(mx + Math.cos(ang) * r * 0.75, my + Math.sin(ang) * r * 0.75);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    this.duoFx = this.duoFx.filter((f) => f.t < W + 0.5);
   }
 
   private drawTrap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, visual: string, lifeFrac: number) {
