@@ -5,3 +5,4 @@ dist
 screens/
 dist-single
 art/.jobs.lock
+__pycache__/
