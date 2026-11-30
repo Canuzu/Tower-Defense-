@@ -111,8 +111,8 @@ await scenario('Desktop: tutorial, placing, round, upgrade, game over, retry, vi
   await page.mouse.click(onTrack.x, onTrack.y);
   s = await game(page);
   check('placing on the track is refused', s.towers === 2 && s.cash === before, JSON.stringify(s));
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
+  // a click where it can't stand puts the bandit back (Can's change list, point 2)
+  check('and puts the bandit back', await page.evaluate(() => !window.__app.hud.placing));
   // play, then speed up twice
   await page.locator('.play').click({ force: true });
   await page.waitForTimeout(200);
@@ -275,7 +275,7 @@ await scenario('Star loot: buy a look with shards, wear it, the battlefield uses
   await page.evaluate(() => { window.__app.profile.cosmetics.shards = 100; });
   await page.locator('.loot-btn').click();
   await page.locator('.loot').waitFor();
-  check('the loot page lists coats', (await page.locator('.loot-item').count()) === 6);
+  check('the loot page lists coats', (await page.locator('.loot-item').count()) >= 12);
   await page.locator('.loot-item').first().click();
   check('too expensive: nothing bought', await page.evaluate(() => window.__app.profile.cosmetics.owned.length === 0));
   await page.locator('.loot-tabs .tab').nth(2).click();

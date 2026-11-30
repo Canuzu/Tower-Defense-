@@ -19,8 +19,8 @@ function spot(g: Game, r: number): [number, number] {
 }
 
 describe('new bandits and heroes', () => {
-  it('12 bandits and 4 heroes, each with all its painted looks', () => {
-    expect(TOWER_ORDER.length).toBe(12);
+  it('20 bandits and 4 heroes, each with all its painted looks', () => {
+    expect(TOWER_ORDER.length).toBe(20);
     expect(HERO_ORDER.length).toBe(4);
     for (const id of TOWER_ORDER) {
       expect(S['t_' + id], id).toBeTruthy();

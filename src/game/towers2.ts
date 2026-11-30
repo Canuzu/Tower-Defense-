@@ -34,7 +34,7 @@ export const wild: TowerDef = {
       range: 120,
       attacks: [{ id: 'claw', kind: 'shoot', wild: true, rate: 1.1, count: 1, spread: 0, proj: { visual: 'shard', damage: 4, pierce: 2, dmgType: 'sharp', speed: 900, radius: 12, size: 1.5 } }],
     }),
-  pathNames: ['Frenzy', 'Brute', 'Pack'],
+  pathNames: ['Rage', 'Brute', 'Pack'],
   paths: [
     [
       { name: 'Bared Teeth', cost: 300, desc: 'Lashes out 20% faster.', apply: (s) => { atk(s, 'claw', 'shoot').rate *= 0.8; } },
@@ -44,7 +44,7 @@ export const wild: TowerDef = {
       {
         name: 'Unleashed',
         cost: 30000,
-        desc: 'The beast breaks free: 20 damage per claw. Ability: a roar sends nearby bandits into a frenzy.',
+        desc: 'The beast breaks free: 20 damage per claw. Ability: a roar makes nearby bandits attack twice as fast.',
         apply: (s) => {
           const a = atk(s, 'claw', 'shoot');
           a.proj.damage = 20;
