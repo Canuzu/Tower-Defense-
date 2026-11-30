@@ -665,7 +665,7 @@ export class Hud {
     this.barKey = -1;
     this.fadeDirty = true;
     requestAnimationFrame(() => !this.destroyed && this.tips.relayout());
-    if (this.tutorialStep === 0 || this.tutorialStep === 1) requestAnimationFrame(() => this.placePointer());
+    if (this.tutorialStep === 0 || this.tutorialStep === 1 || this.tutorialStep === 3) requestAnimationFrame(() => this.placePointer());
   };
 
   private onContext = (e: Event) => {
@@ -1559,6 +1559,8 @@ export class Hud {
 
   update(dt: number) {
     const g = this.game;
+    // the tutorial's pointer follows its raccoon while the camera nudges beside the upgrade panel
+    if (this.tutorialStep === 3 && this.handEl) this.placePointer();
     const cash = Math.floor(g.cash);
     if (cash !== this.lastCash) {
       if (cash > this.lastCash && this.lastCash >= 0) {
@@ -1992,9 +1994,14 @@ export class Hud {
     this.tutorialStep = step;
     this.handEl?.remove();
     this.handEl = null;
+    this.renderer.hintSpot = null;
     this.tips.clearSticky();
     if (step === 0 && this.cards.get('tower:spike')) {
-      this.toast(tr('Drag the Slinger from the shop onto the grass near the track!'), 999999);
+      this.toast(tr('Drag the Slinger from the shop onto the glowing spot by the track!'), 999999);
+      // show, don't tell: a glowing spot where a Slinger covers the most track
+      const def = TOWERS.spike;
+      const spot = this.game.bestSpot(def.radius, def.base().range);
+      if (spot) this.renderer.hintSpot = { x: spot.x, y: spot.y, r: def.radius * 2.4 };
       this.handEl = h('div', { class: 'hand drag', html: POINTER_SVG });
       this.root.append(this.handEl);
       this.placePointer();
@@ -2007,6 +2014,12 @@ export class Hud {
       this.toast(tr('Shatter them all! Every layer you crack earns cash.'), 3500, { icon: 'coin' });
     } else if (step === 3) {
       this.toast(tr('Tap a raccoon to upgrade it. Upgrades make your bandits WAY stronger!'), 6000);
+      // point at the first raccoon until it is upgraded
+      if (this.game.towers.some((t) => !t.isHero)) {
+        this.handEl = h('div', { class: 'hand tap', html: POINTER_SVG });
+        this.root.append(this.handEl);
+        this.placePointer();
+      }
     } else if (step === 4) {
       this.toast(tr('You got it! Tip: place different bandits close together to form BONDS.'), 5000, { icon: 'bond' });
       this.tutorialStep = -1;
@@ -2018,15 +2031,25 @@ export class Hud {
   private placePointer() {
     const el = this.handEl;
     if (!el) return;
+    if (this.tutorialStep === 3) {
+      const t = this.game.towers.find((x) => !x.isHero);
+      if (!t) return;
+      const s = this.renderer.worldToScreen(t.x, t.y - t.radius * 3);
+      el.style.cssText = `left:${s.x}px;top:${s.y}px;--dx:0px;--dy:-12px`;
+      return;
+    }
     if (this.tutorialStep === 0) {
       const r = this.cards.get('tower:spike')!.getBoundingClientRect();
-      // sweeps from the card towards the grass in the middle of the map, pointing where it goes
+      // sweeps from the card towards the glowing spot (or the middle of the map), pointing where it goes
       const x0 = r.left - 8;
       const y0 = r.top + r.height * 0.5;
-      let dx = (window.innerWidth - this.sidebarWidth) * 0.55 - x0;
-      let dy = window.innerHeight * 0.52 - y0;
+      const hs = this.renderer.hintSpot;
+      const to = hs ? this.renderer.worldToScreen(hs.x, hs.y) : { x: (window.innerWidth - this.sidebarWidth) * 0.55, y: window.innerHeight * 0.52 };
+      let dx = to.x - x0;
+      let dy = to.y - y0;
       const len = Math.hypot(dx, dy) || 1;
-      const k = Math.min(1, Math.min(260, window.innerWidth * 0.32) / len);
+      // all the way to the glowing spot; without one a short sweep towards the map
+      const k = hs ? Math.max(0, (len - 12) / len) : Math.min(1, Math.min(260, window.innerWidth * 0.32) / len);
       dx *= k;
       dy *= k;
       const rot = (Math.atan2(dy, dx) * 180) / Math.PI - 90;

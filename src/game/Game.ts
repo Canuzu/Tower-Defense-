@@ -352,6 +352,32 @@ export class Game {
     return true;
   }
 
+  /**
+   * A good free spot for a new tower of `radius` / `range` (the tutorial shows it): the valid spot
+   * whose range covers the most track, preferring the first half of the track (earlier hits).
+   */
+  bestSpot(radius: number, range: number): { x: number; y: number } | null {
+    let best: { x: number; y: number } | null = null;
+    let bestScore = 0;
+    const r2 = range * range * 0.8;
+    for (let y = 60; y < WORLD_H - 40; y += 30) {
+      for (let x = 60; x < WORLD_W - 40; x += 30) {
+        if (!this.canPlace(radius, x, y)) continue;
+        let score = 0;
+        for (const p of this.paths) {
+          for (let i = 0; i < p.count; i += 3) {
+            if (dist2(p.xs[i], p.ys[i], x, y) < r2) score += i < p.count / 2 ? 1.3 : 1;
+          }
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x, y };
+        }
+      }
+    }
+    return best;
+  }
+
   private discountAt(x: number, y: number): number {
     let d = 0;
     for (const s of this.towers) {

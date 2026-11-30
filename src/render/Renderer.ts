@@ -174,6 +174,8 @@ export class Renderer {
   private bars = 0;
   /** game-time multiplier for slow motion; the App scales the simulation step by it */
   timeScale = 1;
+  /** tutorial: a pulsing "drop it here" marker on the ground (world), or null */
+  hintSpot: { x: number; y: number; r: number } | null = null;
   /** where the most recent star shattered (world): the final blow of a game */
   readonly lastPop = { x: WORLD_W / 2, y: WORLD_H / 2 };
   private pan = 0;
@@ -354,6 +356,34 @@ export class Renderer {
     // slow motion eases back a little ahead of the camera so the game never feels stuck
     this.timeScale = 1 - (1 - c.slow) * Math.min(1, k * 1.15);
     this.bars = c.bars ? Math.max(this.bars, k) : Math.max(0, this.bars - dt * 4);
+  }
+
+  /** Tutorial drop marker: a soft gold disc with a pulsing ring and an expanding ripple. */
+  private drawHintSpot(ctx: CanvasRenderingContext2D, h: { x: number; y: number; r: number }) {
+    const k = (this.time * 0.9) % 1;
+    const pulse = 1 + Math.sin(this.time * 5) * 0.06;
+    ctx.save();
+    ctx.globalAlpha = 0.38;
+    ctx.fillStyle = '#ffd84a';
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r * pulse, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = '#fff1b8';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 9]);
+    ctx.lineDashOffset = -this.time * 30;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r * pulse, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = (1 - k) * 0.8;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffd84a';
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r * (1 + k * 0.9), 0, TAU);
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** Cinematic letterbox bars (screen space). */
@@ -576,6 +606,7 @@ export class Renderer {
       if (tw === this.selected || tw === this.hover) drawTowerRing(ctx, tw.x, tw.y, tw.radius, this.time, tw === this.selected, tw.stats.buffAura ? '#ffe066' : '#fff1b8');
     }
     this.particles.drawGround(ctx);
+    if (this.hintSpot) this.drawHintSpot(ctx, this.hintSpot);
 
     // runners (ghost raccoons skimming the track)
     for (const r of g.runners) {
