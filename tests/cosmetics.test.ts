@@ -7,10 +7,12 @@ function run(g: Game, seconds: number) {
 }
 
 describe('star loot (cosmetics)', () => {
-  it('has unique ids, six looks per slot and only positive prices', () => {
+  it('has unique ids, six shop looks per slot with positive prices, plus six event exclusives', () => {
     expect(new Set(COSMETICS.map((c) => c.id)).size).toBe(COSMETICS.length);
-    for (const slot of ['skin', 'pedestal', 'trail']) expect(COSMETICS.filter((c) => c.slot === slot).length).toBe(6);
-    for (const c of COSMETICS) expect(c.price).toBeGreaterThan(0);
+    const shop = COSMETICS.filter((c) => !c.event);
+    for (const slot of ['skin', 'pedestal', 'trail']) expect(shop.filter((c) => c.slot === slot).length).toBe(6);
+    for (const c of shop) expect(c.price).toBeGreaterThan(0);
+    expect(COSMETICS.filter((c) => c.event).length).toBe(6);
   });
 
   it('buys once with enough shards, then any bandit can wear it', () => {

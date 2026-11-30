@@ -82,7 +82,7 @@ export const EVENTS: WeeklyEvent[] = [
   },
   {
     id: 'turbo',
-    name: 'Turbo Week',
+    name: 'Speed Week',
     desc: 'Stars race 25% faster, every shattered star pays 30% more.',
     mapId: 'rivers',
     difficulty: 'medium',

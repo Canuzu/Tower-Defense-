@@ -1347,7 +1347,7 @@ export const DE: Record<string, string> = {
   'From round 10, every fifth round brings an extra comet.': 'Ab Runde 10 bringt jede fünfte Runde einen Extra-Kometen.',
   'Frost Night': 'Frostnacht',
   'The cold makes the stars sluggish, but it also freezes the cash.': 'Die Kälte macht die Sterne träge, friert aber auch das Geld ein.',
-  'Turbo Week': 'Turbowoche',
+  'Speed Week': 'Tempowoche',
   'Stars race 25% faster, every shattered star pays 30% more.': 'Sterne rasen 25 % schneller, jeder zerschmetterte Stern bringt 30 % mehr.',
   'Shard Storm': 'Splittersturm',
   'Every star drops twice the shards.': 'Jeder Stern lässt doppelt so viele Splitter fallen.',
