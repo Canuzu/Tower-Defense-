@@ -267,6 +267,29 @@ await scenario('Bond finale: two maxed bonded bandits unlock a Duo move in the d
   check('then it cools down', (await page.locator('.ability.duo.cooling').count()) === 1);
 });
 
+await scenario('Star loot: buy a look with shards, wear it, the battlefield uses it', {}, async (page) => {
+  await page.goto(base);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await skipIntro(page);
+  await page.evaluate(() => { window.__app.profile.cosmetics.shards = 100; });
+  await page.locator('.loot-btn').click();
+  await page.locator('.loot').waitFor();
+  check('the loot page lists coats', (await page.locator('.loot-item').count()) === 6);
+  await page.locator('.loot-item').first().click();
+  check('too expensive: nothing bought', await page.evaluate(() => window.__app.profile.cosmetics.owned.length === 0));
+  await page.locator('.loot-tabs .tab').nth(2).click();
+  await page.locator('.loot-item').first().click();
+  const c = await page.evaluate(() => window.__app.profile.cosmetics);
+  check('a cheap trail is bought and worn', c.owned.length === 1 && c.shards === 40 && !!c.outfits.spike?.trail, JSON.stringify(c));
+  check('the battlefield renderer wears it', await page.evaluate(() => !!window.__app.renderer.outfits.spike?.trail));
+  await page.locator('.page-back').click();
+  await page.locator('.menu-dock').waitFor();
+  await page.reload();
+  await page.locator('.menu-dock').waitFor();
+  check('it survives a reload', await page.evaluate(() => !!window.__app.profile.cosmetics.outfits.spike?.trail));
+});
+
 await browser.close();
 await server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

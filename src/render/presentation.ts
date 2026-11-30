@@ -184,6 +184,9 @@ export function makePresentation(r: Renderer): FxSink {
       r.duoLand(a, b, color);
       r.shake(8);
     },
+    shards(x, y, n) {
+      r.shardDrop(x, y, n);
+    },
     freezeHit(e: Enemy) {
       if (Math.random() < 0.4) r.sparkles(e.x, e.y, 1, '#e8fbff', 8);
     },

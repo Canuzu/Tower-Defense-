@@ -25,6 +25,8 @@ import { TOWERS_BY_ROLE, roleGroups, roleCls, roleIcon, roleChip, roleName, towe
 import { newlyUnlocked, bondCount, type AchievementDef } from '../game/achievements';
 import { dailyFor, todayKey } from '../game/daily';
 import { SYNERGIES } from '../game/synergy';
+import { WIN_SHARDS, COSMETICS } from '../game/cosmetics';
+import { lootPage } from './loot';
 import { t, setLang, type LangSetting } from '../i18n';
 import { softHyphens } from '../i18n/hyphen';
 import {
@@ -40,6 +42,7 @@ import {
   twinkles,
   stagger,
   countUp,
+  shardIcon,
   confetti,
   restartIcon,
   fmt,
@@ -97,6 +100,8 @@ export class App {
   private devUnlock = new URLSearchParams(location.search).has('dev') || location.hash === '#dev';
   private setupDiff: Difficulty = 'easy';
   private xpGainedThisGame = 0;
+  /** star shards banked this game (pops, bosses, the win bonus) */
+  private shardsThisGame = 0;
   private victoryShown = new WeakSet<Game>();
   /** pops of each tower at the previous round end (for per-round bandit XP) */
   private popsAtRound = new WeakMap<Tower, number>();
@@ -120,6 +125,7 @@ export class App {
     const canvas = h('canvas', { id: 'game' });
     root.append(canvas);
     this.renderer = new Renderer(canvas);
+    this.renderer.outfits = this.profile.cosmetics.outfits;
     this.backdrop = this.buildBackdrop();
     root.append(this.backdrop);
     this.screen = h('div', { class: 'layer' });
@@ -486,6 +492,7 @@ export class App {
       roundBtn(uiIcon('lantern', '🧠'), t('Wisdom'), this.tap(() => this.openPerks()), pts > 0 ? String(pts) : null),
       roundBtn(uiIcon('trophy', '🏅'), t('Achievements'), this.tap(() => this.openAchievements()), unseen > 0 ? String(unseen) : null),
       roundBtn(uiIcon('book', '📖'), t('Star Atlas'), this.tap(() => this.openCodex())),
+      roundBtn(shardIcon(), t('Star Loot'), this.tap(() => this.openLoot()), this.lootBadge(), 'loot-btn'),
     ];
     if (animate) stagger(items, 'anim-rise', 4);
     return h('div', { class: 'menu-dock' }, ...items);
@@ -825,6 +832,24 @@ export class App {
     this.openPage((close) => perksPage(this.profile, close, () => {}));
   }
 
+  /** Red count on Star Loot: looks the player can afford and does not own yet. */
+  private lootBadge(): string | null {
+    const c = this.profile.cosmetics;
+    const n = COSMETICS.filter((x) => !c.owned.includes(x.id) && x.price <= c.shards).length;
+    return n > 0 ? String(n) : null;
+  }
+
+  private openLoot() {
+    this.openPage((close) =>
+      lootPage({
+        profile: this.profile,
+        unlocked: (id) => this.devUnlock || this.level >= TOWERS[id].unlock,
+        onBack: close,
+        onChange: () => (this.renderer.outfits = this.profile.cosmetics.outfits),
+      }),
+    );
+  }
+
   private openAchievements() {
     this.claimAchievements(null);
     this.openPage((close) => achievementsPage(this.profile, this.game, close));
@@ -938,6 +963,7 @@ export class App {
     for (const tw of g.towers) this.popsAtRound.set(tw, tw.pops);
     if (!carry) {
       this.xpGainedThisGame = 0;
+      this.shardsThisGame = 0;
       this.towerXpThisGame = {};
       this.achThisGame = [];
       this.levelAtStart = this.level;
@@ -1032,6 +1058,7 @@ export class App {
     }
     const xp = Math.round((20 + round * 2) * g.diff.xpMul);
     this.addXp(xp);
+    this.bankShards(g);
     this.profile.stats.bestRound = Math.max(this.profile.stats.bestRound, round);
     if (!g.config.challenge) {
       const best = (this.profile.bestRounds[g.map.id] ??= {});
@@ -1059,6 +1086,16 @@ export class App {
     }
   }
 
+  /** Moves the shards dropped since the last bank into the profile (saved with it by the caller). */
+  private bankShards(g: Game, bonus = 0) {
+    if (g.sandbox) return;
+    const s = g.stats;
+    const fresh = Math.max(0, (s.shards ?? 0) - (s.shardsBanked ?? 0)) + bonus;
+    s.shardsBanked = s.shards ?? 0;
+    this.profile.cosmetics.shards += fresh;
+    this.shardsThisGame += fresh;
+  }
+
   private onVictory(g: Game) {
     // Play after a victory re-emits it; stats and rewards are only counted once per game
     if (this.victoryShown.has(g)) return;
@@ -1080,6 +1117,8 @@ export class App {
       p.medals[g.map.id][g.config.difficulty] = true;
       if (first) this.addXp(Math.round(300 * g.diff.xpMul), false);
     }
+    // star loot for the win: more on harder difficulties, double for a new medal or the daily
+    this.bankShards(g, Math.round(WIN_SHARDS * g.diff.xpMul * (first ? 2 : 1)));
     p.stats.wins++;
     if (g.stats.leaked === 0) p.stats.flawless = (p.stats.flawless ?? 0) + 1;
     this.claimAchievements(g, false);
@@ -1112,7 +1151,7 @@ export class App {
     const strip = this.banditStrip(reopen);
     m = modal(
       { title: t('VICTORY!'), color: 'gold', size: 'wide', cls: 'win' },
-      [h('div', { class: 'result' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, true), this.xpReward(reopen), strip))],
+      [h('div', { class: 'result' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, true), this.xpReward(reopen), this.shardReward(), strip))],
       [
         btn(
           t('Freeplay'),
@@ -1147,6 +1186,7 @@ export class App {
   private onDefeat(g: Game) {
     const p = this.profile;
     this.trackStats(g);
+    this.bankShards(g);
     saveProfile(p);
     if (!g.config.challenge) clearGame(g.map.id, g.config.difficulty);
     const hud = this.hud!;
@@ -1162,7 +1202,7 @@ export class App {
       const strip = this.banditStrip(reopen);
       m = modal(
         { title: t('GAME OVER'), color: 'red', size: 'wide', cls: 'lose' },
-        [h('div', { class: 'result lose' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, false), this.xpReward(reopen), strip))],
+        [h('div', { class: 'result lose' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, false), this.xpReward(reopen), this.shardReward(), strip))],
         [
           snap ? btn(t('Retry round {n}', { n: snap.round }), 'gold', this.tap(() => this.resume(snap, true)), { icon: restartIcon() }) : null,
           btn(t('Restart'), 'green', this.tap(() => this.startGame(g.config.mapId, g.config.difficulty, g.config.heroId, g.config.challenge)), { icon: uiIcon('play', '▶') }),
@@ -1202,6 +1242,16 @@ export class App {
    * (wrapping at every level-up) and the XP earned. Once it is full, a level-up gets its reveal;
    * the "Level 3!" chip shows it again. `reopen` brings the result screen back from the Bandit menu.
    */
+  /** Star-loot row of the result screens: the shards this game earned, counted up. */
+  private shardReward(): HTMLElement | null {
+    const n = this.shardsThisGame;
+    if (n <= 0) return null;
+    const val = h('b', { class: 't-num' }, '+0');
+    const el = h('div', { class: 'reward shard-row anim-pop', style: '--d:1100ms' }, shardIcon('ico'), h('div', { class: 'shard-mid' }, val, h('small', null, t('Star shards'))), h('small', { class: 'shard-total' }, t('{n} total', { n: fmt(this.profile.cosmetics.shards) })));
+    countUp(val, n, { delay: 1200, dur: 900, format: (x) => '+' + fmt(x) });
+    return el;
+  }
+
   private xpReward(reopen: () => void) {
     const gained = this.xpGainedThisGame;
     const endXp = this.profile.xp;

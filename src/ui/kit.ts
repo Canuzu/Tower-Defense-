@@ -32,6 +32,17 @@ export function uiIcon(name: string, fallback: string, cls = ''): HTMLElement {
   return h('span', { class: ('ico emoji ' + cls).trim(), 'aria-hidden': 'true' }, fallback);
 }
 
+/** Star shard (star-loot currency): a faceted violet-cyan crystal, drawn as SVG (no sprite needed). */
+const SHARD_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e8ff"/><stop offset=".45" stop-color="#b48cff"/><stop offset="1" stop-color="#5b3bd6"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6fdff"/><stop offset="1" stop-color="#47c6f0"/></linearGradient></defs><g stroke="#1b0f3a" stroke-width="3.5" stroke-linejoin="round"><path d="M32 3 L52 24 L40 61 L24 61 L12 24 Z" fill="url(#a)"/><path d="M32 3 L40 24 L32 61 L24 24 Z" fill="url(#b)" stroke-width="2"/><path d="M12 24 L52 24" fill="none" stroke-width="2"/></g><path d="M22 14 L28 8" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/></svg>`,
+  );
+
+export function shardIcon(cls = ''): HTMLElement {
+  return h('img', { class: ('ico shard-ico ' + cls).trim(), src: SHARD_SVG, alt: '', draggable: 'false' });
+}
+
 export function img(src: string, cls = '', alt = ''): HTMLImageElement {
   return h('img', { class: cls || undefined, src, alt, draggable: 'false', decoding: 'async' }) as HTMLImageElement;
 }

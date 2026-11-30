@@ -15,6 +15,7 @@ import { Tower, defaultBuffs, type Buffs } from './Tower';
 import { Enemy, Projectile, type Drone, type Drop, type Runner, type Scheduled, type Trap } from './entities';
 import { NULL_FX, type FxSink } from './fx';
 import { SYNERGIES, SYNERGY_RANGE, synergyBetween } from './synergy';
+import { BOSS_SHARDS, GOLDEN_SHARDS, POPS_PER_SHARD } from './cosmetics';
 import { DUOS, DUO_WINDUP, duoKey, duoPower, isMaxed, type DuoPair } from './duos';
 import { PERK_BY_ID } from './perks';
 import { heroXpFor } from './heroes';
@@ -104,6 +105,10 @@ export interface GameStats {
   abilitiesUsed: number;
   goldenPopped: number;
   duosUsed?: number;
+  /** star shards dropped this game (star loot, kept by the profile at the end) */
+  shards?: number;
+  /** shards of this game already moved to the profile (the app banks them at every round end) */
+  shardsBanked?: number;
 }
 
 interface SpawnItem {
@@ -199,6 +204,8 @@ export class Game {
   duos: DuoPair[] = [];
   /** Duo cooldowns by pair key */
   duoCd = new Map<string, number>();
+  /** shattered layers since the last pop shard */
+  private shardPops = 0;
   /** Bonds whose Duo move was already announced this game */
   private duoSeen = new Set<string>();
 
@@ -1188,9 +1195,11 @@ export class Game {
       this.fx.text(e.x, e.y - 48, 'LUCKY HIT!', '#fff3a8', 24);
       this.fx.sound('levelup', 0.7);
       this.fx.shake(4);
+      this.dropShards(e.x, e.y, GOLDEN_SHARDS);
     }
     if (e.def.boss) {
       this.stats.bossesPopped++;
+      this.dropShards(e.x, e.y, BOSS_SHARDS[e.type] ?? 1);
       this.fx.bossDeath(e);
       this.fx.shake(Math.min(14, e.radius / 6));
       this.fx.sound('bossDie');
@@ -1249,11 +1258,24 @@ export class Game {
     }
   }
 
+  /** Star loot: `n` shards drop at (x, y) (never in sandbox, where everything is free). */
+  private dropShards(x: number, y: number, n: number) {
+    if (this.sandbox || n <= 0) return;
+    this.stats.shards = (this.stats.shards ?? 0) + n;
+    this.fx.shards(x, y, n);
+  }
+
   private awardPop(e: Enemy, tower: Tower | null, count: number) {
     const mul = popCashMul(this.round) * (tower?.buffs.cashMul ?? 1);
     this.earn(count * mul);
     this.stats.pops += count;
     if (tower) tower.pops += count;
+    this.shardPops += count;
+    if (this.shardPops >= POPS_PER_SHARD) {
+      const n = Math.floor(this.shardPops / POPS_PER_SHARD);
+      this.shardPops -= n * POPS_PER_SHARD;
+      this.dropShards(e.x, e.y, n);
+    }
     if (this.roundActive) {
       this.frenzyMeter += count * (this.perks.has('frenzy2') ? 1.2 : 1);
       if (!this.frenzyReady && this.frenzyT <= 0 && this.frenzyMeter >= this.frenzyMax) {
@@ -1983,6 +2005,7 @@ export class Game {
     const pops = popCount(e.type);
     this.awardPop(e, t, pops);
     this.stats.bossesPopped++;
+    if (e.def.boss) this.dropShards(e.x, e.y, BOSS_SHARDS[e.type] ?? 1);
     this.fx.text(e.x, e.y - e.radius, 'CRUNCH!', '#ff6fa8', 26);
     this.fx.pop(e);
     this.fx.shake(6);

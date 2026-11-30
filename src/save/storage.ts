@@ -2,6 +2,7 @@ import type { SaveState } from '../game/Game';
 import type { ProgressState } from '../game/progression';
 import type { Difficulty } from '../game/types';
 import { mirrorToNative } from './durable';
+import { defaultCosmetics, type CosmeticsState } from '../game/cosmetics';
 
 export interface Settings {
   sfx: number;
@@ -60,6 +61,8 @@ export interface Profile {
   revealed: number;
   /** best round reached per map and difficulty (map cards: "Record 27/40") */
   bestRounds: Record<string, Partial<Record<Difficulty, number>>>;
+  /** star loot: shards, bought looks and what each bandit type wears */
+  cosmetics: CosmeticsState;
 }
 
 const KEY = 'gloop-guardians/profile/v1';
@@ -85,6 +88,7 @@ export const defaultProfile = (): Profile => ({
   seenBase: 1,
   revealed: 1,
   bestRounds: {},
+  cosmetics: defaultCosmetics(),
 });
 
 function read<T>(key: string): T | null {
@@ -130,6 +134,7 @@ export function loadProfile(): Profile {
     seenBase: p.seenBase ?? levelFromXp(p.xp ?? 0).level,
     revealed: p.revealed ?? levelFromXp(p.xp ?? 0).level,
     bestRounds: p.bestRounds ?? {},
+    cosmetics: { ...defaultCosmetics(), ...p.cosmetics },
   };
 }
 

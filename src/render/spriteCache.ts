@@ -15,8 +15,32 @@ export const enum SV {
   Camo = 2,
   /** invalid placement ghost */
   Red = 3,
+  /** star-loot coats (cosmetics.ts): the whole raccoon recoloured as a material */
+  SkinCandy = 4,
+  SkinNeon = 5,
+  SkinFrost = 6,
+  SkinLava = 7,
+  SkinShadow = 8,
+  SkinGold = 9,
 }
-const VARIANTS = 4;
+const VARIANTS = 10;
+
+/** Coat id (cosmetics.ts) -> sprite variant. */
+export const SKIN_VARIANT: Record<string, SV> = { candy: SV.SkinCandy, neon: SV.SkinNeon, frost: SV.SkinFrost, lava: SV.SkinLava, shadow: SV.SkinShadow, gold: SV.SkinGold };
+
+/**
+ * Coat recipes: a 'color' blend gives every pixel the coat's hue and saturation (keeping the
+ * painted light and shade), then an optional second layer adds shine or depth. The sprite's own
+ * alpha is restored at the end, so nothing spills outside the silhouette.
+ */
+const SKIN_RECIPE: Partial<Record<SV, { color: string; alpha: number; op2?: GlobalCompositeOperation; color2?: string; alpha2?: number }>> = {
+  [SV.SkinCandy]: { color: '#ff6fc0', alpha: 0.85, op2: 'screen', color2: '#5a2a44', alpha2: 0.45 },
+  [SV.SkinNeon]: { color: '#e040ff', alpha: 0.9, op2: 'screen', color2: '#2a0a50', alpha2: 0.55 },
+  [SV.SkinFrost]: { color: '#8fdcff', alpha: 0.9, op2: 'screen', color2: '#4a6a88', alpha2: 0.55 },
+  [SV.SkinLava]: { color: '#ff4d0a', alpha: 0.9, op2: 'overlay', color2: '#ffb000', alpha2: 0.45 },
+  [SV.SkinShadow]: { color: '#5a40b0', alpha: 0.85, op2: 'multiply', color2: '#6c5fa8', alpha2: 0.8 },
+  [SV.SkinGold]: { color: '#e8a800', alpha: 1, op2: 'overlay', color2: '#fff0a0', alpha2: 0.5 },
+};
 const STEPS = 6; // buckets per octave
 const MAX_BUCKET = 12 * STEPS; // 4096 px
 
@@ -89,6 +113,23 @@ function variant(base: HTMLCanvasElement, v: SV): HTMLCanvasElement {
     ctx.globalCompositeOperation = 'source-atop';
     ctx.fillStyle = 'rgba(255,40,50,0.6)';
     ctx.fillRect(0, 0, w, h);
+  } else if (SKIN_RECIPE[v]) {
+    const r = SKIN_RECIPE[v]!;
+    ctx.drawImage(base, 0, 0);
+    ctx.globalCompositeOperation = 'color';
+    ctx.globalAlpha = r.alpha;
+    ctx.fillStyle = r.color;
+    ctx.fillRect(0, 0, w, h);
+    if (r.op2) {
+      ctx.globalCompositeOperation = r.op2;
+      ctx.globalAlpha = r.alpha2 ?? 0.5;
+      ctx.fillStyle = r.color2 ?? '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(base, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
   } else if (v === SV.Camo) {
     // light rim: silhouette offset in 8 directions, then the darkened body on top
     const rim = newCanvas(w, h);

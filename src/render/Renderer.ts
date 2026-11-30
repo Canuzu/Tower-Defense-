@@ -17,7 +17,9 @@ import { Particles, PK, glowSprite, SHARD_VARIANTS } from './particles';
 import { star } from './draw';
 import { t } from '../i18n';
 import { mapArt, mapExtArt, releaseMapExt } from './art';
-import { clearSpriteCache, SV } from './spriteCache';
+import { clearSpriteCache, SV, SKIN_VARIANT } from './spriteCache';
+import { COSMETIC_BY_ID, type Outfit } from '../game/cosmetics';
+import { drawPedestal, trailFx } from './cosmeticView';
 import { drawStar, drawStarShadow, pathStarShadow, starSprite, starSize, starCenterY, starScale } from './starView';
 import { towerVis, towerSpriteOf, towerPose, drawTowerSprite, drawTowerShadow, drawTowerRing, towerTop, ghostSprite, restPose, spoolW } from './towerView';
 import { drawProjectileSprite, drawDroneSprite, drawOrbiterSprite, drawRunnerSprite, drawTrapSprite, drawDropSprite, drawCrateSprite, PROJ_TUNING, type Crate } from './projView';
@@ -185,6 +187,8 @@ export class Renderer {
   private crates: (Crate & { landed: boolean })[] = [];
   /** Bond finale: running Duo animations (charge-up link between the pair, then the burst) */
   private duoFx: { a: Tower; b: Tower; color: string; t: number }[] = [];
+  /** star-loot outfits per bandit type (set by the app from the profile) */
+  outfits: Partial<Record<string, Outfit>> = {};
   private fxQueue: Scheduled[] = [];
   private zEnemies: Enemy[] = [];
   private zTowers: Tower[] = [];
@@ -684,6 +688,10 @@ export class Renderer {
 
     // ground layer: contact shadows, selection rings, bonds, range
     this.drawShadows(ctx, g);
+    for (const tw of g.towers) {
+      const ped = tw.def ? this.outfits[tw.def.id]?.pedestal : undefined;
+      if (ped) drawPedestal(ctx, this.particles, tw.x, tw.y + spoolW(tw.radius) * 0.12, spoolW(tw.radius) * 0.62, ped, this.time, motionOff(), !this.reducedEffects && this.dt > 0);
+    }
     this.drawBonds(ctx, g);
     const sel = this.selected;
     if (sel && g.towers.includes(sel)) {
@@ -1122,6 +1130,19 @@ export class Renderer {
     this.duoFx = this.duoFx.filter((f) => f.t < W + 0.5);
   }
 
+  // --- star loot (cosmetics) -----------------------------------------------------------------
+
+  /** Shards a shattered star dropped: crystals hop out and a "+n" floats up. */
+  shardDrop(x: number, y: number, n: number) {
+    const k = Math.min(6, n + 1);
+    for (let i = 0; i < k; i++) {
+      const a = -Math.PI / 2 + rand(-1.1, 1.1);
+      const sp = 120 + Math.random() * 120;
+      this.particles.shard(x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.9 + Math.random() * 0.4, 6 + Math.random() * 3, i % 2 ? '#c9a8ff' : '#7bdff2', rand(-8, 8), i % SHARD_VARIANTS, 380);
+    }
+    this.particles.spawn(PK.Text, x, y - 30, { vy: -45, drag: 1.4, life: 1.2, text: `+${n} ✦`, color: '#d9c2ff', font: n >= 5 ? 22 : 16 });
+  }
+
   private drawTrap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, visual: string, lifeFrac: number) {
     const a = Math.min(1, lifeFrac * 4);
     ctx.globalAlpha = a;
@@ -1332,7 +1353,13 @@ export class Renderer {
     if (v.spr && v.spr !== spr) this.transformBurst(tw);
     v.spr = spr;
     const p = towerPose(tw, v, this.dt, this.time, this.game?.time ?? 0);
+    const skin = tw.def ? this.outfits[tw.def.id]?.skin : undefined;
+    if (skin && p.variant === SV.Normal) p.variant = SKIN_VARIANT[skin] ?? SV.Normal;
     drawTowerSprite(ctx, spr, tw.x, tw.y, tw.radius, p, res, tx, ty);
+    if (skin && !this.reducedEffects && this.dt > 0 && Math.random() < 0.04) {
+      const c = COSMETIC_BY_ID[skin];
+      if (c) this.particles.spawn(PK.Star, tw.x + rand(-1, 1) * spoolW(tw.radius) * 0.4, tw.y - towerTop(spr, tw.radius) * rand(0.3, 0.9), { vy: -25, life: 0.6, size: 4, color: c.color2, vr: 3 });
+    }
     const top = towerTop(spr, tw.radius);
     // zap: crackle around the coil when it fires
     if (tw.typeId === 'zap' && tw.fireAnim < 0.22) {
@@ -1654,6 +1681,8 @@ export class Renderer {
       const lift = this.liftOf(p);
       const ok = drawProjectileSprite(ctx, p, res, tx, ty, this.reducedEffects, lift);
       if (!ok) this.drawProjectileProcedural(ctx, p, lift);
+      const trail = p.owner?.def ? this.outfits[p.owner.def.id]?.trail : undefined;
+      if (trail && !this.reducedEffects && this.dt > 0) trailFx(this.particles, p.x, p.y - lift, trail);
       if (ok && !this.reducedEffects && this.dt > 0) {
         const v = p.def.visual;
         if ((v === 'missile' || v === 'bigmissile') && Math.random() < 0.5) {

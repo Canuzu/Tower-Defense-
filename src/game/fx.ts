@@ -58,6 +58,8 @@ export interface FxSink {
   duo(a: Tower, b: Tower, id: string, color: string): void;
   /** Bond finale: the Duo move lands */
   duoLand(a: Tower, b: Tower, id: string, color: string): void;
+  /** star loot: `n` shards dropped at (x, y) */
+  shards(x: number, y: number, n: number): void;
 }
 
 const noop = () => {};
@@ -81,4 +83,5 @@ export const NULL_FX: FxSink = {
   freezeHit: noop,
   duo: noop,
   duoLand: noop,
+  shards: noop,
 };
