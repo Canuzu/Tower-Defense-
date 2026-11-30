@@ -27,6 +27,8 @@ import { dailyFor, todayKey } from '../game/daily';
 import { SYNERGIES } from '../game/synergy';
 import { WIN_SHARDS, COSMETICS } from '../game/cosmetics';
 import { lootPage } from './loot';
+import { modesPage } from './modes';
+import { BOSS_RUSH, BOSS_RUSH_SHARDS, BOSS_RUSH_XP, CHALLENGE_BY_ID, type FixedChallenge } from '../game/modes';
 import { t, setLang, type LangSetting } from '../i18n';
 import { softHyphens } from '../i18n/hyphen';
 import {
@@ -99,6 +101,8 @@ export class App {
   private last = performance.now();
   private devUnlock = new URLSearchParams(location.search).has('dev') || location.hash === '#dev';
   private setupDiff: Difficulty = 'easy';
+  /** mirror map switch on the setup screen */
+  private setupMirror = false;
   private xpGainedThisGame = 0;
   /** star shards banked this game (pops, bosses, the win bonus) */
   private shardsThisGame = 0;
@@ -489,6 +493,7 @@ export class App {
     const items = [
       bandits,
       roundBtn(uiIcon('calendar', '📅'), t('Daily'), this.tap(() => this.openDaily()), this.dailyBadge()),
+      roundBtn(uiIcon('crown', '👑'), t('Modes'), this.tap(() => this.openModes()), null, 'modes-btn'),
       roundBtn(uiIcon('lantern', '🧠'), t('Wisdom'), this.tap(() => this.openPerks()), pts > 0 ? String(pts) : null),
       roundBtn(uiIcon('trophy', '🏅'), t('Achievements'), this.tap(() => this.openAchievements()), unseen > 0 ? String(unseen) : null),
       roundBtn(uiIcon('book', '📖'), t('Star Atlas'), this.tap(() => this.openCodex())),
@@ -711,7 +716,15 @@ export class App {
       const existing = this.setupDiff !== 'sandbox' ? loadGame(m.id, this.setupDiff) : null;
       const heroId = this.profile.heroId;
       const face = h('span', { class: 'start-face role-disc role-hero', 'aria-hidden': 'true' }, img(heroPortraitUrl(heroId, 1), '', ''));
-      const start = () => this.startGame(m.id, this.setupDiff, this.profile.heroId);
+      const start = () => this.startGame(m.id, this.setupDiff, this.profile.heroId, undefined, this.setupMirror);
+      const mirror = btn(t('Mirror map'), this.setupMirror ? 'purple' : 'dark', () => {
+        audio.play('tab');
+        this.setupMirror = !this.setupMirror;
+        bg.classList.toggle('mirror', this.setupMirror);
+        render(false);
+      }, { cls: 'mirror-btn' + (this.setupMirror ? ' on' : ''), icon: h('span', { class: 'mirror-ico', 'aria-hidden': 'true' }, '⇄') });
+      mirror.title = t('Play the map flipped left to right: the stars come from the other side.');
+      actions.append(mirror);
       if (existing) {
         actions.append(
           btn(t('New game'), 'dark', start, { cls: 'new-game' }),
@@ -736,7 +749,7 @@ export class App {
       actions,
     );
     // the chosen map, blurred, behind everything
-    const bg = h('div', { class: 'setup-bg', 'aria-hidden': 'true' }, img(mapImageSrc(m), '', ''));
+    const bg = h('div', { class: 'setup-bg' + (this.setupMirror ? ' mirror' : ''), 'aria-hidden': 'true' }, img(mapImageSrc(m), '', ''));
     this.setScreen(h('div', { class: 'screen setup-screen' }, bg, this.topbar(t(m.name), () => this.showMaps()), h('div', { class: 'setup' }, left, right)));
   }
 
@@ -775,13 +788,13 @@ export class App {
   // Game
   // -------------------------------------------------------------------------------------------
 
-  startGame(mapId: string, diff: Difficulty, heroId: HeroId | null, challenge?: ChallengeDef) {
+  startGame(mapId: string, diff: Difficulty, heroId: HeroId | null, challenge?: ChallengeDef, mirror = false) {
     if (!challenge) clearGame(mapId, diff);
     // daily challenges are the same for everyone, so permanent perks are switched off there
     const perks = diff === 'sandbox' || challenge ? [] : [...this.profile.perks];
     // bandit progression: only unlocked upgrade tiers can be bought (everything is open in sandbox, dev mode and dailies)
     const upgradeLimits = limitsFor(this.profile, this.devUnlock || diff === 'sandbox' || !!challenge);
-    const g = new Game({ mapId, difficulty: diff, heroId: challenge?.noHero ? null : heroId, perks, challenge, upgradeLimits });
+    const g = new Game({ mapId, difficulty: diff, heroId: challenge?.noHero ? null : heroId, perks, challenge, upgradeLimits, mirror });
     this.enterGame(g);
   }
 
@@ -838,6 +851,28 @@ export class App {
     const c = this.profile.cosmetics;
     const n = COSMETICS.filter((x) => !c.owned.includes(x.id) && x.price <= c.shards).length;
     return n > 0 ? String(n) : null;
+  }
+
+  private openModes() {
+    const host = this.modalHost();
+    this.openPage((close) =>
+      modesPage({
+        profile: this.profile,
+        level: this.level,
+        dev: this.devUnlock,
+        close,
+        startBossRush: (mapId: string) => {
+          audio.play('click');
+          host.close();
+          this.startGame(mapId, 'medium', this.profile.heroId, BOSS_RUSH);
+        },
+        startChallenge: (c: FixedChallenge) => {
+          audio.play('click');
+          host.close();
+          this.startGame(c.mapId, c.difficulty, this.profile.heroId, c.challenge, c.mirror);
+        },
+      }),
+    );
   }
 
   private openLoot() {
@@ -1002,7 +1037,7 @@ export class App {
         tutorial,
         heroId: g.config.heroId,
         onQuit: () => this.showMenu(),
-        onRestart: () => this.startGame(g.config.mapId, g.config.difficulty, g.config.heroId, g.config.challenge),
+        onRestart: () => this.startGame(g.config.mapId, g.config.difficulty, g.config.heroId, g.config.challenge, g.config.mirror),
         onRetryRound: () => {
           if (g.roundSnapshot) this.resume(g.roundSnapshot, true);
         },
@@ -1104,14 +1139,23 @@ export class App {
     const p = this.profile;
     this.trackStats(g);
     let first = false;
+    let modeShards = 0;
     if (g.config.challenge) {
       const key = todayKey();
-      if (!p.dailyDone[key] && g.config.challenge.id === 'daily-' + key) {
+      const ch = g.config.challenge;
+      const fixed = CHALLENGE_BY_ID[ch.id];
+      if (!p.dailyDone[key] && ch.id === 'daily-' + key) {
         p.dailyDone[key] = true;
         p.stats.dailies = (p.stats.dailies ?? 0) + 1;
         this.addXp(500, false);
         first = true;
+      } else if ((fixed || ch.id === BOSS_RUSH.id) && !p.modesDone[ch.id]) {
+        p.modesDone[ch.id] = true;
+        this.addXp(fixed ? fixed.xp : BOSS_RUSH_XP, false);
+        modeShards = fixed ? fixed.shards : BOSS_RUSH_SHARDS;
+        first = true;
       }
+      if (ch.bossRush) p.bossRushBest = Math.max(p.bossRushBest, g.lastRound);
     } else {
       if (!p.medals[g.map.id]) p.medals[g.map.id] = {};
       first = !p.medals[g.map.id][g.config.difficulty];
@@ -1119,7 +1163,7 @@ export class App {
       if (first) this.addXp(Math.round(300 * g.diff.xpMul), false);
     }
     // star loot for the win: more on harder difficulties, double for a new medal or the daily
-    this.bankShards(g, Math.round(WIN_SHARDS * g.diff.xpMul * (first ? 2 : 1)));
+    this.bankShards(g, Math.round(WIN_SHARDS * g.diff.xpMul * (first ? 2 : 1)) + modeShards);
     p.stats.wins++;
     if (g.stats.leaked === 0) p.stats.flawless = (p.stats.flawless ?? 0) + 1;
     this.claimAchievements(g, false);
@@ -1187,6 +1231,7 @@ export class App {
   private onDefeat(g: Game) {
     const p = this.profile;
     this.trackStats(g);
+    if (g.config.challenge?.bossRush) p.bossRushBest = Math.max(p.bossRushBest, g.round - 1);
     this.bankShards(g);
     saveProfile(p);
     if (!g.config.challenge) clearGame(g.map.id, g.config.difficulty);
@@ -1206,7 +1251,7 @@ export class App {
         [h('div', { class: 'result lose' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, false), this.xpReward(reopen), this.shardReward(), strip))],
         [
           snap ? btn(t('Retry round {n}', { n: snap.round }), 'gold', this.tap(() => this.resume(snap, true)), { icon: restartIcon() }) : null,
-          btn(t('Restart'), 'green', this.tap(() => this.startGame(g.config.mapId, g.config.difficulty, g.config.heroId, g.config.challenge)), { icon: uiIcon('play', '▶') }),
+          btn(t('Restart'), 'green', this.tap(() => this.startGame(g.config.mapId, g.config.difficulty, g.config.heroId, g.config.challenge, g.config.mirror)), { icon: uiIcon('play', '▶') }),
           btn(t('Home'), 'dark', this.tap(() => this.showMenu()), { icon: uiIcon('home', '🏠') }),
         ],
       );

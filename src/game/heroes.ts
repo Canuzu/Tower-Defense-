@@ -1,6 +1,6 @@
 import { atk, ability, setAbility, type TowerStats } from './towerTypes';
 
-export type HeroId = 'nova' | 'grizz';
+export type HeroId = 'nova' | 'grizz' | 'shade' | 'volt';
 
 export interface HeroDef {
   id: HeroId;
@@ -105,8 +105,88 @@ const grizz: HeroDef = {
   ],
 };
 
-export const HEROES: Record<HeroId, HeroDef> = { nova, grizz };
-export const HERO_ORDER: HeroId[] = ['nova', 'grizz'];
+const shade: HeroDef = {
+  id: 'shade',
+  name: 'Shade',
+  title: 'the Shadow Slinger',
+  desc: 'A silent night raccoon. Sees every Camo star, bounces shadow stones between stars and brings the night.',
+  cost: 650,
+  radius: 21,
+  color: '#6a4cff',
+  unlock: 8,
+  base: () => ({
+    range: 170,
+    camo: true,
+    canHitAll: false,
+    sellMul: 0.7,
+    abilities: [],
+    attacks: [{ id: 'stone', kind: 'hitscan', rate: 0.7, damage: 1, dmgType: 'sharp', ricochet: 1, ricochetRange: 120 }],
+  }),
+  levels: [
+    { desc: 'Throws 10% faster.', apply: (s) => { atk(s, 'stone', 'hitscan').rate *= 0.9; } },
+    { desc: 'Unlocks Shadow Volley.', apply: (s) => { setAbility(s, { id: 'shadowVolley', name: 'Shadow Volley', icon: '🌑', desc: '30 shadow stones rain on stars over 3 seconds.', cooldown: 40, params: { count: 30, damage: 6, pierce: 4 } }); } },
+    { desc: 'Stones bounce to one more star.', apply: (s) => { atk(s, 'stone', 'hitscan').ricochet! += 1; } },
+    { desc: '+1 damage.', apply: (s) => { atk(s, 'stone', 'hitscan').damage += 1; } },
+    { desc: '+20 range.', apply: (s) => { s.range += 20; } },
+    { desc: 'Stones mark stars: +1 damage from all hits.', apply: (s) => { atk(s, 'stone', 'hitscan').statuses = [{ kind: 'vuln', value: 1, duration: 2, boss: 1 }]; } },
+    { desc: 'Throws 15% faster.', apply: (s) => { atk(s, 'stone', 'hitscan').rate *= 0.85; } },
+    { desc: 'Stones hit every star type.', apply: (s) => { s.canHitAll = true; } },
+    { desc: 'Unlocks Nightfall.', apply: (s) => { setAbility(s, { id: 'nightfall', name: 'Nightfall', icon: '🌒', desc: 'Darkness: every star is stunned, loses Camo and takes +3 damage for 6s.', cooldown: 60, params: { stun: 1.5, vuln: 3, duration: 6 } }); } },
+    { desc: '+4 damage to bosses.', apply: (s) => { atk(s, 'stone', 'hitscan').bossBonus = 4; } },
+    { desc: 'Stones bounce to 2 more stars.', apply: (s) => { atk(s, 'stone', 'hitscan').ricochet! += 2; } },
+    { desc: '+2 damage.', apply: (s) => { atk(s, 'stone', 'hitscan').damage += 2; } },
+    { desc: 'Shadow Volley: 60 stones, 15 damage.', apply: (s) => { const p = ability(s, 'shadowVolley').params; p.count = 60; p.damage = 15; } },
+    { desc: 'Throws 25% faster.', apply: (s) => { atk(s, 'stone', 'hitscan').rate *= 0.75; } },
+    { desc: 'Every 4th stone is a critical hit (x3).', apply: (s) => { const a = atk(s, 'stone', 'hitscan'); a.critEvery = 4; a.critMul = 3; } },
+    { desc: '+3 damage.', apply: (s) => { atk(s, 'stone', 'hitscan').damage += 3; } },
+    { desc: 'Nightfall lasts 10 seconds.', apply: (s) => { ability(s, 'nightfall').params.duration = 10; } },
+    { desc: '+25 boss damage.', apply: (s) => { atk(s, 'stone', 'hitscan').bossBonus = 29; } },
+    { desc: 'Master of shadows: +5 damage, bounces to 3 more stars.', apply: (s) => { const a = atk(s, 'stone', 'hitscan'); a.damage += 5; a.ricochet! += 3; a.rate *= 0.85; } },
+  ],
+};
+
+const volt: HeroDef = {
+  id: 'volt',
+  name: 'Volt',
+  title: 'the Storm Rider',
+  desc: 'A daredevil electrician. Lightning jumps from star to star, and later a whole storm comes down.',
+  cost: 800,
+  radius: 22,
+  color: '#e63946',
+  unlock: 10,
+  base: () => ({
+    range: 140,
+    camo: false,
+    canHitAll: false,
+    sellMul: 0.7,
+    abilities: [],
+    attacks: [{ id: 'arc', kind: 'chain', rate: 1.0, damage: 1, dmgType: 'energy', chains: 3, chainRange: 110 }],
+  }),
+  levels: [
+    { desc: 'Lightning jumps to 1 more star.', apply: (s) => { atk(s, 'arc', 'chain').chains += 1; } },
+    { desc: 'Unlocks Thunderclap.', apply: (s) => { setAbility(s, { id: 'thunderclap', name: 'Thunderclap', icon: '⚡', desc: 'Stuns every star near Volt for 2s and deals 80 damage.', cooldown: 40, params: { radius: 320, stun: 2, damage: 80 } }); } },
+    { desc: 'Zaps 15% faster.', apply: (s) => { atk(s, 'arc', 'chain').rate *= 0.85; } },
+    { desc: '+1 damage.', apply: (s) => { atk(s, 'arc', 'chain').damage += 1; } },
+    { desc: 'Detects Camo stars.', apply: (s) => { s.camo = true; } },
+    { desc: '+20 range.', apply: (s) => { s.range += 20; } },
+    { desc: 'Lightning shocks: +1 damage taken.', apply: (s) => { atk(s, 'arc', 'chain').statuses = [{ kind: 'shock', value: 1, duration: 2, boss: 1 }]; } },
+    { desc: 'Lightning jumps 2 more stars, further.', apply: (s) => { const a = atk(s, 'arc', 'chain'); a.chains += 2; a.chainRange += 30; } },
+    { desc: 'Unlocks Storm Call.', apply: (s) => { setAbility(s, { id: 'stormcall', name: 'Storm Call', icon: '🌩️', desc: '40 lightning bolts strike stars over 4 seconds.', cooldown: 60, params: { count: 40, damage: 40, pierce: 6 } }); } },
+    { desc: '+6 damage to bosses.', apply: (s) => { atk(s, 'arc', 'chain').bossBonus = 6; } },
+    { desc: 'Lightning hits every star type.', apply: (s) => { s.canHitAll = true; } },
+    { desc: '+2 damage.', apply: (s) => { atk(s, 'arc', 'chain').damage += 2; } },
+    { desc: 'Thunderclap deals 400 damage.', apply: (s) => { ability(s, 'thunderclap').params.damage = 400; } },
+    { desc: 'Zaps 25% faster.', apply: (s) => { atk(s, 'arc', 'chain').rate *= 0.75; } },
+    { desc: 'Lightning jumps 4 more stars.', apply: (s) => { atk(s, 'arc', 'chain').chains += 4; } },
+    { desc: '+3 damage.', apply: (s) => { atk(s, 'arc', 'chain').damage += 3; } },
+    { desc: 'Storm Call: 80 bolts, 120 damage.', apply: (s) => { const p = ability(s, 'stormcall').params; p.count = 80; p.damage = 120; } },
+    { desc: '+25 boss damage.', apply: (s) => { atk(s, 'arc', 'chain').bossBonus = 31; } },
+    { desc: 'Living storm: +6 damage, much faster.', apply: (s) => { const a = atk(s, 'arc', 'chain'); a.damage += 6; a.rate *= 0.7; } },
+  ],
+};
+
+export const HEROES: Record<HeroId, HeroDef> = { nova, grizz, shade, volt };
+export const HERO_ORDER: HeroId[] = ['nova', 'grizz', 'shade', 'volt'];
 
 export function heroStats(def: HeroDef, level: number): TowerStats {
   const s = def.base();

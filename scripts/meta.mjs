@@ -17,14 +17,14 @@ await page.locator('.reveal .rv-ok').click();
 await page.waitForTimeout(600);
 await page.screenshot({ path: 'screens/meta-menu.png' });
 // dock: Bandits, Daily, Wisdom, Achievements, Star Atlas
-await page.locator('.menu-dock .rbtn').nth(2).click();
+await page.locator('.menu-dock .rbtn').nth(3).click();
 await page.waitForTimeout(300);
 await page.locator('.perk.can').first().click();
 await page.waitForTimeout(200);
 await page.screenshot({ path: 'screens/meta-perks.png' });
 await page.locator('.page-back').click();
 await page.waitForTimeout(300);
-await page.locator('.menu-dock .rbtn').nth(3).click();
+await page.locator('.menu-dock .rbtn').nth(4).click();
 await page.waitForTimeout(300);
 await page.screenshot({ path: 'screens/meta-ach.png' });
 await page.locator('.page-back').click();

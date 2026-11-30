@@ -166,7 +166,7 @@ export interface Trap {
   tickT: number;
   owner: Tower;
   attackId: string;
-  visual: 'honey' | 'coil';
+  visual: 'honey' | 'coil' | 'goo';
 }
 
 export interface Drop {

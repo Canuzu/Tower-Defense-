@@ -18,7 +18,7 @@ const cache = new Map<string, Section[]>();
 
 /** Parts of the routes outside `open` that no open route covers. */
 function exclusiveSections(g: Game, open: number[]): Section[] {
-  const key = g.map.id + ':' + open.join(',');
+  const key = g.map.id + (g.map.mirrored ? '~' : '') + ':' + open.join(',');
   const hit = cache.get(key);
   if (hit) return hit;
   const out: Section[] = [];

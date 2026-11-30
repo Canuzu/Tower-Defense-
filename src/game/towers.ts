@@ -1330,5 +1330,434 @@ const dojo: TowerDef = {
   ],
 };
 
-export const TOWERS: Record<TowerId, TowerDef> = { spike, boomer, frost, hoot, ember, zap, buzz, acorn, dojo };
-export const TOWER_ORDER: TowerId[] = ['spike', 'boomer', 'frost', 'hoot', 'ember', 'zap', 'buzz', 'acorn', 'dojo'];
+// ---------------------------------------------------------------------------------------------
+// GOO — Goo blaster. Sticky slime that slows, eats armour and leaves puddles.
+// ---------------------------------------------------------------------------------------------
+const gooShot = (): ProjDef => ({
+  visual: 'goo',
+  damage: 1,
+  pierce: 2,
+  dmgType: 'normal',
+  speed: 540,
+  radius: 9,
+  statuses: [{ kind: 'slow', value: 0.65, duration: 1.8, boss: 0.5 }],
+});
+
+const goo: TowerDef = {
+  id: 'goo',
+  name: 'Gooey',
+  species: 'Goo Raccoon',
+  role: 'Primary',
+  desc: 'Squirts sticky goo from a slime blaster. Slowed stars are easy prey for the gang.',
+  cost: 320,
+  radius: 20,
+  unlock: 7,
+  color: '#7bd23a',
+  hotkey: 'a',
+  base: () =>
+    base({
+      range: 130,
+      attacks: [{ id: 'goo', kind: 'shoot', rate: 1.0, count: 1, spread: 0, proj: gooShot() }],
+    }),
+  pathNames: ['Sticky', 'Acid', 'Splash'],
+  paths: [
+    [
+      { name: 'Extra Sticky', cost: 150, desc: 'Goo slows stars more and for longer.', apply: (s) => { atk(s, 'goo', 'shoot').proj.statuses = [{ kind: 'slow', value: 0.5, duration: 2.6, boss: 0.5 }]; } },
+      {
+        name: 'Goo Puddles',
+        cost: 400,
+        desc: 'Leaves goo puddles on the track that slow everything that wades in.',
+        apply: (s) => {
+          s.attacks.push({ id: 'puddle', kind: 'trap', rate: 2.4, max: 3, life: 9, radius: 34, damage: 1, dmgType: 'normal', pierce: 12, tick: 0.5, statuses: [{ kind: 'slow', value: 0.5, duration: 0.6, boss: 0.6 }], visual: 'goo' });
+        },
+      },
+      {
+        name: 'Glue Trap',
+        cost: 2100,
+        desc: 'Puddles are glue: stars get stuck for a moment. +2 puddles.',
+        apply: (s) => {
+          const a = atk(s, 'puddle', 'trap');
+          a.max = 5;
+          a.radius = 40;
+          a.statuses = [{ kind: 'slow', value: 0.35, duration: 0.6, boss: 0.6 }, { kind: 'stun', duration: 0.35, boss: 0 }];
+        },
+      },
+      {
+        name: 'Goo Flood',
+        cost: 5200,
+        desc: 'Bigger puddles that also slow bosses hard and deal more damage.',
+        apply: (s) => {
+          const a = atk(s, 'puddle', 'trap');
+          a.radius = 50;
+          a.damage = 3;
+          a.pierce = 30;
+          a.statuses![0] = { kind: 'slow', value: 0.3, duration: 0.6, boss: 0.8 };
+          s.range += 20;
+        },
+      },
+      {
+        name: 'Slime Kingdom',
+        cost: 24000,
+        desc: 'Ability: a goo wave glues every star on screen in place for 4 seconds.',
+        apply: (s) => {
+          const a = atk(s, 'puddle', 'trap');
+          a.max = 8;
+          a.damage = 8;
+          setAbility(s, { id: 'gooWave', name: 'Goo Wave', icon: '🟢', desc: 'Every star is glued in place for 4s (bosses slowed).', cooldown: 55, params: { duration: 4, bossMul: 0.35 } });
+        },
+      },
+    ],
+    [
+      { name: 'Sour Goo', cost: 200, desc: 'Goo burns: poisons stars for 2 damage per second.', apply: (s) => { atk(s, 'goo', 'shoot').proj.statuses!.push({ kind: 'poison', dps: 2, duration: 3, boss: 1, dmgType: 'normal' }); } },
+      { name: 'Quick Squirts', cost: 350, desc: 'Shoots 35% faster.', apply: (s) => { atk(s, 'goo', 'shoot').rate *= 0.65; } },
+      {
+        name: 'Acid Goo',
+        cost: 1900,
+        desc: 'Corrodes armour: Iron and Crystal stars take extra damage, hit stars take +1 damage.',
+        apply: (s) => {
+          const a = atk(s, 'goo', 'shoot');
+          a.proj.heavyBonus = 4;
+          a.proj.damage = 2;
+          a.proj.statuses!.push({ kind: 'vuln', value: 1, duration: 2.5, boss: 1 });
+          s.canHitAll = true;
+        },
+      },
+      {
+        name: 'Melting Goo',
+        cost: 4800,
+        desc: 'Poison deals 8 per second and stacks up on bosses.',
+        apply: (s) => {
+          const a = atk(s, 'goo', 'shoot');
+          a.proj.damage = 4;
+          a.proj.bossBonus = 10;
+          const pz = a.proj.statuses!.find((x) => x.kind === 'poison')!;
+          pz.dps = 8;
+          pz.duration = 4;
+        },
+      },
+      {
+        name: 'Toxic Titan',
+        cost: 23000,
+        desc: 'Twin streams of pure acid: 25 poison per second, +3 damage taken.',
+        apply: (s) => {
+          const a = atk(s, 'goo', 'shoot');
+          a.count = 2;
+          a.spread = 12;
+          a.proj.damage = 10;
+          a.proj.pierce = 6;
+          a.proj.size = 1.4;
+          a.proj.statuses = [
+            { kind: 'slow', value: 0.6, duration: 2, boss: 0.5 },
+            { kind: 'poison', dps: 25, duration: 4, boss: 1, dmgType: 'normal' },
+            { kind: 'vuln', value: 3, duration: 2.5, boss: 1 },
+          ];
+        },
+      },
+    ],
+    [
+      { name: 'Wide Nozzle', cost: 180, desc: '+25 range.', apply: (s) => { s.range += 25; } },
+      {
+        name: 'Goo Bombs',
+        cost: 450,
+        desc: 'Goo blobs burst on impact and splash nearby stars.',
+        apply: (s) => {
+          const a = atk(s, 'goo', 'shoot');
+          a.proj.explode = { radius: 45, damage: 1, pierce: 10, dmgType: 'normal', visual: 'poison', statuses: [{ kind: 'slow', value: 0.65, duration: 1.8, boss: 0.5 }] };
+        },
+      },
+      {
+        name: 'Big Splash',
+        cost: 1700,
+        desc: 'Much bigger splashes that deal 3 damage.',
+        apply: (s) => {
+          const e = atk(s, 'goo', 'shoot').proj.explode!;
+          e.radius = 70;
+          e.damage = 3;
+          e.pierce = 25;
+        },
+      },
+      {
+        name: 'Slime Mortar',
+        cost: 4400,
+        desc: 'Lobs three blobs at once: 6 splash damage each.',
+        apply: (s) => {
+          const a = atk(s, 'goo', 'shoot');
+          a.count = 3;
+          a.spread = 18;
+          a.rate = 0.9;
+          a.proj.homing = 4;
+          const e = a.proj.explode!;
+          e.damage = 6;
+        },
+      },
+      {
+        name: 'Goo Tsunami',
+        cost: 26000,
+        desc: 'Every blob is a tidal wave: huge splashes, 20 damage, stuns the small fry.',
+        apply: (s) => {
+          const a = atk(s, 'goo', 'shoot');
+          a.proj.size = 1.6;
+          const e = a.proj.explode!;
+          e.radius = 110;
+          e.damage = 20;
+          e.pierce = 60;
+          e.statuses = [{ kind: 'slow', value: 0.5, duration: 2, boss: 0.5 }, { kind: 'stun', duration: 0.4, boss: 0 }];
+          s.range += 30;
+        },
+      },
+    ],
+  ],
+};
+
+// ---------------------------------------------------------------------------------------------
+// THORN — Forest druid. Vines burst from the ground and root stars.
+// ---------------------------------------------------------------------------------------------
+const thorn: TowerDef = {
+  id: 'thorn',
+  name: 'Thorn',
+  species: 'Druid Raccoon',
+  role: 'Magic',
+  desc: 'A forest druid: thorny vines burst out of the track and hold stars in place.',
+  cost: 550,
+  radius: 20,
+  unlock: 9,
+  color: '#3fae5a',
+  hotkey: 's',
+  base: () =>
+    base({
+      range: 150,
+      attacks: [{ id: 'vines', kind: 'strike', rate: 1.25, count: 1, damage: 2, dmgType: 'sharp', radius: 36, pierce: 6, statuses: [{ kind: 'stun', duration: 0.5, boss: 0 }], visual: 'vine' }],
+    }),
+  pathNames: ['Roots', 'Bloom', 'Grove'],
+  paths: [
+    [
+      { name: 'Deep Roots', cost: 200, desc: 'Vines hold stars longer.', apply: (s) => { atk(s, 'vines', 'strike').statuses = [{ kind: 'stun', duration: 0.9, boss: 0 }]; } },
+      { name: 'Twin Vines', cost: 450, desc: '2 vines per cast.', apply: (s) => { atk(s, 'vines', 'strike').count = 2; } },
+      {
+        name: 'Strangler Fig',
+        cost: 2400,
+        desc: 'Vines grip bosses too and deal 6 damage.',
+        apply: (s) => {
+          const a = atk(s, 'vines', 'strike');
+          a.damage = 6;
+          a.bossBonus = 12;
+          a.statuses = [{ kind: 'stun', duration: 1, boss: 0.3 }];
+        },
+      },
+      {
+        name: 'Ancient Roots',
+        cost: 6000,
+        desc: '4 vines that hit harder and wider.',
+        apply: (s) => {
+          const a = atk(s, 'vines', 'strike');
+          a.count = 4;
+          a.damage = 12;
+          a.radius = 46;
+          a.pierce = 12;
+        },
+      },
+      {
+        name: 'World Tree',
+        cost: 28000,
+        desc: 'Ability: roots erupt under every star on screen and hold them for 3s.',
+        apply: (s) => {
+          const a = atk(s, 'vines', 'strike');
+          a.count = 6;
+          a.damage = 30;
+          a.bossBonus = 60;
+          s.range += 40;
+          setAbility(s, { id: 'worldTree', name: 'World Tree', icon: '🌳', desc: 'Roots hold every star for 3s and deal heavy damage.', cooldown: 60, params: { duration: 3, damage: 200, bossMul: 0.4 } });
+        },
+      },
+    ],
+    [
+      {
+        name: 'Petal Guard',
+        cost: 250,
+        desc: 'Sharp petals whirl around Thorn and cut nearby stars.',
+        apply: (s) => {
+          s.attacks.push({ id: 'petals', kind: 'orbit', rate: 1, count: 3, orbitRadius: 60, angSpeed: 3.2, damage: 1, dmgType: 'sharp', hitCooldown: 0.5, size: 14, visual: 'petal' });
+        },
+      },
+      { name: 'Blossom Ring', cost: 400, desc: '5 petals, wider ring.', apply: (s) => { const a = atk(s, 'petals', 'orbit'); a.count = 5; a.orbitRadius = 72; } },
+      {
+        name: 'Rose Thorns',
+        cost: 1800,
+        desc: 'Petals deal 4 damage and hit more often.',
+        apply: (s) => {
+          const a = atk(s, 'petals', 'orbit');
+          a.damage = 4;
+          a.hitCooldown = 0.35;
+        },
+      },
+      {
+        name: 'Petal Storm',
+        cost: 5500,
+        desc: '8 large petals in two rings, 8 damage each.',
+        apply: (s) => {
+          const a = atk(s, 'petals', 'orbit');
+          a.count = 8;
+          a.damage = 8;
+          a.size = 18;
+          a.orbitRadius = 84;
+          a.angSpeed = 4;
+        },
+      },
+      {
+        name: 'Eternal Bloom',
+        cost: 25000,
+        desc: '12 blazing petals, 25 damage, whirl fast enough to shred bosses.',
+        apply: (s) => {
+          const a = atk(s, 'petals', 'orbit');
+          a.count = 12;
+          a.damage = 25;
+          a.size = 22;
+          a.orbitRadius = 100;
+          a.angSpeed = 5;
+          a.hitCooldown = 0.25;
+        },
+      },
+    ],
+    [
+      { name: 'Wild Growth', cost: 200, desc: '+30 range.', apply: (s) => { s.range += 30; } },
+      { name: 'Forest Spirit', cost: 500, desc: 'Nearby bandits see Camo stars.', apply: (s) => { s.buffAura = { ...(s.buffAura ?? {}), camo: true }; } },
+      { name: 'Sacred Grove', cost: 2600, desc: 'Nearby bandits get +10% range and attack 10% faster.', apply: (s) => { s.buffAura = { ...(s.buffAura ?? {}), camo: true, rangeMul: 1.1, rateMul: 1.1 }; } },
+      {
+        name: 'Thicket',
+        cost: 6500,
+        desc: 'Stars in range wade through brambles: slowed and take 4 damage per second.',
+        apply: (s) => {
+          s.attacks.push({ id: 'bramble', kind: 'aura', rate: 0.25, slow: 0.75, slowBoss: 0.9, dps: 4, dmgType: 'sharp' });
+        },
+      },
+      {
+        name: 'Heart of the Forest',
+        cost: 24000,
+        desc: 'The whole grove fights: bandits nearby +1 damage, 20% faster; brambles 15 per second.',
+        apply: (s) => {
+          s.buffAura = { ...(s.buffAura ?? {}), camo: true, rangeMul: 1.15, rateMul: 1.2, damageAdd: 1 };
+          const a = atk(s, 'bramble', 'aura');
+          a.dps = 15;
+          a.slow = 0.6;
+          a.slowBoss = 0.8;
+          s.range += 40;
+        },
+      },
+    ],
+  ],
+};
+
+// ---------------------------------------------------------------------------------------------
+// GONG — Gong master. Shock waves that knock stars back.
+// ---------------------------------------------------------------------------------------------
+const gong: TowerDef = {
+  id: 'gong',
+  name: 'Bongo',
+  species: 'Gong Master',
+  role: 'Support',
+  desc: 'Strikes a mighty gong: every boom shakes the stars and throws them back down the track.',
+  cost: 750,
+  radius: 24,
+  unlock: 11,
+  color: '#3f8fd8',
+  hotkey: 'd',
+  base: () =>
+    base({
+      range: 110,
+      attacks: [{ id: 'boom', kind: 'pulse', rate: 2.4, damage: 2, dmgType: 'normal', pierce: 30, statuses: [{ kind: 'knockback', value: 40, boss: 0 }], visual: 'slam' }],
+    }),
+  pathNames: ['Thunder', 'Rhythm', 'Resonance'],
+  paths: [
+    [
+      { name: 'Heavy Mallet', cost: 250, desc: 'Booms deal 3 damage and throw stars further.', apply: (s) => { const a = atk(s, 'boom', 'pulse'); a.damage = 3; a.statuses = [{ kind: 'knockback', value: 60, boss: 0 }]; } },
+      { name: 'Ringing Ears', cost: 500, desc: 'Booms stun stars for a moment.', apply: (s) => { atk(s, 'boom', 'pulse').statuses.push({ kind: 'stun', duration: 0.5, boss: 0 }); } },
+      {
+        name: 'Thunder Gong',
+        cost: 2600,
+        desc: 'Booms deal 6 damage and even nudge bosses.',
+        apply: (s) => {
+          const a = atk(s, 'boom', 'pulse');
+          a.damage = 6;
+          a.pierce = 60;
+          a.statuses[0] = { kind: 'knockback', value: 70, boss: 0.3 };
+          s.range += 20;
+        },
+      },
+      {
+        name: 'Quake Gong',
+        cost: 6200,
+        desc: 'Earth-shaking booms: 15 damage, faster beats.',
+        apply: (s) => {
+          const a = atk(s, 'boom', 'pulse');
+          a.damage = 15;
+          a.rate *= 0.75;
+          a.pierce = 100;
+        },
+      },
+      {
+        name: 'Gong of Ages',
+        cost: 27000,
+        desc: 'Ability: one colossal boom throws every star on screen far back.',
+        apply: (s) => {
+          const a = atk(s, 'boom', 'pulse');
+          a.damage = 40;
+          a.statuses[0] = { kind: 'knockback', value: 90, boss: 0.4 };
+          setAbility(s, { id: 'greatGong', name: 'Great Gong', icon: '🔔', desc: 'Every star is thrown far back and stunned.', cooldown: 60, params: { push: 320, stun: 1.2, damage: 150 } });
+        },
+      },
+    ],
+    [
+      { name: 'Drum Beat', cost: 300, desc: 'Nearby bandits attack 8% faster.', apply: (s) => { s.buffAura = { ...(s.buffAura ?? {}), rateMul: 1.08 }; } },
+      { name: 'Marching Band', cost: 900, desc: 'Nearby bandits attack 15% faster.', apply: (s) => { s.buffAura = { ...(s.buffAura ?? {}), rateMul: 1.15 }; } },
+      { name: 'War Drums', cost: 3200, desc: 'Nearby bandits: +1 pierce, +10% range.', apply: (s) => { s.buffAura = { ...(s.buffAura ?? {}), rateMul: 1.15, pierceAdd: 1, rangeMul: 1.1 }; } },
+      { name: 'Battle Hymn', cost: 8000, desc: 'Nearby bandits attack 25% faster and deal +1 damage.', apply: (s) => { s.buffAura = { ...(s.buffAura ?? {}), rateMul: 1.25, pierceAdd: 1, rangeMul: 1.1, damageAdd: 1 }; s.range += 30; } },
+      {
+        name: 'Symphony of Stars',
+        cost: 24000,
+        desc: 'Ability: the whole gang plays along and attacks twice as fast for 8s.',
+        apply: (s) => {
+          s.buffAura = { ...(s.buffAura ?? {}), rateMul: 1.3, pierceAdd: 2, rangeMul: 1.15, damageAdd: 1 };
+          setAbility(s, { id: 'symphony', name: 'Symphony', icon: '🎶', desc: 'Every bandit attacks 2x faster for 8s.', cooldown: 70, params: { duration: 8, mul: 2 } });
+        },
+      },
+    ],
+    [
+      { name: 'Echo', cost: 250, desc: 'Stars hit by a boom take +1 damage for a while.', apply: (s) => { atk(s, 'boom', 'pulse').statuses.push({ kind: 'vuln', value: 1, duration: 3, boss: 1 }); } },
+      { name: 'Clear Tone', cost: 400, desc: 'Booms reveal Camo stars. +15 range.', apply: (s) => { atk(s, 'boom', 'pulse').statuses.push({ kind: 'decamo' }); s.camo = true; s.range += 15; } },
+      {
+        name: 'Shatter Note',
+        cost: 2200,
+        desc: 'Booms crack armour: +2 damage taken, hits every star type.',
+        apply: (s) => {
+          const a = atk(s, 'boom', 'pulse');
+          a.statuses = a.statuses.map((x) => (x.kind === 'vuln' ? { ...x, value: 2 } : x));
+          s.canHitAll = true;
+        },
+      },
+      {
+        name: 'Resonance',
+        cost: 5600,
+        desc: 'Stars ring on: +3 damage taken, and bosses too.',
+        apply: (s) => {
+          const a = atk(s, 'boom', 'pulse');
+          a.statuses = a.statuses.map((x) => (x.kind === 'vuln' ? { ...x, value: 3, duration: 4 } : x));
+          s.range += 20;
+        },
+      },
+      {
+        name: 'Perfect Pitch',
+        cost: 22000,
+        desc: 'The note never fades: +6 damage taken from every hit.',
+        apply: (s) => {
+          const a = atk(s, 'boom', 'pulse');
+          a.rate *= 0.7;
+          a.statuses = a.statuses.map((x) => (x.kind === 'vuln' ? { ...x, value: 6, duration: 5 } : x));
+          s.range += 30;
+        },
+      },
+    ],
+  ],
+};
+
+export const TOWERS: Record<TowerId, TowerDef> = { spike, boomer, frost, hoot, ember, zap, buzz, acorn, dojo, goo, thorn, gong };
+export const TOWER_ORDER: TowerId[] = ['spike', 'boomer', 'frost', 'hoot', 'ember', 'zap', 'buzz', 'acorn', 'dojo', 'goo', 'thorn', 'gong'];

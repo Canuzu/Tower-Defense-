@@ -3,11 +3,11 @@ import type { UpgradeLimits } from './progression';
 import { SpatialGrid } from '../core/spatial';
 import { TAU, clamp, dist2, rand } from '../core/math';
 import { Path } from './path';
-import { MAP_EVENTS, EVENT_DELAY, isEventRound, inZones, burnDps, type MapEventDef } from './mapEvents';
-import { MAP_BY_ID, WORLD_H, WORLD_W, type MapDef } from './maps';
+import { MAP_EVENTS, EVENT_DELAY, isEventRound, inZones, burnDps, mirrorEvent, type MapEventDef } from './mapEvents';
+import { MAP_BY_ID, WORLD_H, WORLD_W, mirrorMap, type MapDef } from './maps';
 import { BASE_SPEED, GLOOPS, rbe, regrowParent, type GloopId } from './gloops';
 import { DIFFICULTIES, type Difficulty, type DifficultyDef, type DamageType, type StatusApply, type TargetPriority } from './types';
-import { getRound, bossHealthMul, popCashMul, roundDuration, speedMul } from './rounds';
+import { getRound, bossRushRound, bossHealthMul, popCashMul, roundDuration, speedMul } from './rounds';
 import { TOWERS } from './towers';
 import { HEROES, type HeroId } from './heroes';
 import { canTier, type AttackDef, type ChainAttack, type DroneAttack, type ExplodeDef, type HitscanAttack, type OrbitAttack, type ProjDef, type PulseAttack, type RunnerAttack, type ShootAttack, type StrikeAttack, type TongueAttack, type TowerDef, type TowerId, type TrapAttack, type AuraAttack, type RadialAttack, type AbilityDef } from './towerTypes';
@@ -54,6 +54,14 @@ export interface ChallengeDef {
   cash?: number;
   lastRound?: number;
   noHero?: boolean;
+  /** lives at the start (instead of the difficulty's) */
+  lives?: number;
+  /** at most this many bandits on the field (the hero doesn't count) */
+  maxTowers?: number;
+  /** highest upgrade tier on any path */
+  maxTier?: number;
+  /** Boss Onslaught: every round is a boss wave (see bossRushRound) */
+  bossRush?: boolean;
 }
 
 export interface GameConfig {
@@ -64,6 +72,8 @@ export interface GameConfig {
   challenge?: ChallengeDef;
   /** highest upgrade tier per path the player has unlocked for each tower (undefined = all) */
   upgradeLimits?: UpgradeLimits;
+  /** mirror map: the map is flipped left to right, the stars come from the other side */
+  mirror?: boolean;
 }
 
 export interface SavedTower {
@@ -95,6 +105,7 @@ export interface SaveState {
   savedAt: number;
   perks?: string[];
   challenge?: ChallengeDef;
+  mirror?: boolean;
 }
 
 export interface GameStats {
@@ -237,8 +248,9 @@ export class Game {
   constructor(config: GameConfig) {
     this.config = config;
     this.perks = new Set(config.perks ?? []);
-    this.map = MAP_BY_ID[config.mapId];
-    if (!this.map) throw new Error('unknown map ' + config.mapId);
+    const map = MAP_BY_ID[config.mapId];
+    if (!map) throw new Error('unknown map ' + config.mapId);
+    this.map = config.mirror ? mirrorMap(map) : map;
     this.diff = DIFFICULTIES[config.difficulty];
     this.paths = this.map.paths.map((p) => new Path(p));
     this.cash = this.diff.cash;
@@ -253,7 +265,22 @@ export class Game {
     if (this.perks.has('cash2')) this.cash += 200;
     if (this.perks.has('lives') && config.difficulty !== 'champion' && !this.sandbox) this.lives += 15;
     if (config.challenge?.cash !== undefined) this.cash = config.challenge.cash;
+    if (config.challenge?.lives !== undefined) this.lives = config.challenge.lives;
   }
+
+  /** The challenge's bandit cap is reached (the hero doesn't count). */
+  get atTowerCap(): boolean {
+    const max = this.config.challenge?.maxTowers;
+    return max !== undefined && this.towers.filter((t) => !t.isHero).length >= max;
+  }
+
+  /** The living-map event of this map (zones mirrored on a mirror map). */
+  get mapEventDef(): MapEventDef | undefined {
+    const ev = MAP_EVENTS[this.map.id];
+    if (!ev || !this.config.mirror) return ev;
+    return (this._mirrorEvent ??= mirrorEvent(ev));
+  }
+  private _mirrorEvent: MapEventDef | null = null;
 
   /** Whether a tower type may be used (daily challenges restrict the roster). */
   isAllowed(id: TowerId): boolean {
@@ -442,8 +469,9 @@ export class Game {
 
   /** Highest tier the player has unlocked on this path (bandit progression); 5 when unrestricted. */
   upgradeLimit(t: Tower, path: number): number {
-    if (!t.def || this.sandbox) return 5;
-    return this.config.upgradeLimits?.[t.def.id]?.[path] ?? 5;
+    if (!t.def) return 5;
+    if (this.sandbox) return this.config.challenge?.maxTier ?? 5;
+    return Math.min(this.config.upgradeLimits?.[t.def.id]?.[path] ?? 5, this.config.challenge?.maxTier ?? 5);
   }
 
   /** True when the next tier of the path is blocked only by the bandit progression (not crosspath rules). */
@@ -452,7 +480,7 @@ export class Game {
   }
 
   placeTower(id: TowerId, x: number, y: number): Tower | null {
-    if (!this.isAllowed(id)) return null;
+    if (!this.isAllowed(id) || this.atTowerCap) return null;
     const def = TOWERS[id];
     const cost = this.towerCost(id, x, y);
     if (!this.sandbox && this.cash < cost) return null;
@@ -748,7 +776,7 @@ export class Game {
     if (this.roundActive || this.over) return false;
     if (this.won && !this.freeplay) return false;
     this.roundSnapshot = this.serialize();
-    const def = getRound(this.round);
+    const def = this.config.challenge?.bossRush ? bossRushRound(this.round) : getRound(this.round);
     this.spawnQueue = [];
     for (const gr of def.groups) {
       for (let i = 0; i < gr.count; i++) {
@@ -763,7 +791,7 @@ export class Game {
     this.roundActive = true;
     this.roundTime = 0;
     this.autoStartTimer = -1;
-    const ev = MAP_EVENTS[this.map.id];
+    const ev = this.mapEventDef;
     if (ev && isEventRound(this.round)) {
       this.mapEvent = { def: ev, t: 0, active: false };
       this.eventHit = new WeakSet();
@@ -1737,10 +1765,16 @@ export class Game {
       const x = e.x;
       const y = e.y;
       this.areaHit(x, y, a.radius, a.pierce, info, ctx);
-      this.fx.beam('strike', [x + rand(-30, 30), y - 420, x, y], '#e0fbff', 4);
-      this.fx.explosion(x, y, a.radius, 'arcane');
+      if (a.visual === 'vine') {
+        // vines burst out of the ground: no bolt from the sky
+        this.fx.explosion(x, y, a.radius, 'poison');
+      } else {
+        this.fx.beam('strike', [x + rand(-30, 30), y - 420, x, y], '#e0fbff', 4);
+        this.fx.explosion(x, y, a.radius, 'arcane');
+      }
     }
-    this.fx.sound('zap', 0.6, 0.8);
+    if (a.visual === 'vine') this.fx.sound('shoot', 0.5, 0.6);
+    else this.fx.sound('zap', 0.6, 0.8);
     t.fireAnim = 0;
     return true;
   }
@@ -2268,6 +2302,74 @@ export class Game {
         pr.canHitAll = true;
         break;
       }
+      case 'shadowVolley':
+      case 'stormcall': {
+        const storm = ab.id === 'stormcall';
+        const count = p.count;
+        for (let i = 0; i < count; i++) {
+          this.scheduled.push({
+            at: this.time + (i / count) * (storm ? 4 : 3),
+            fn: () => {
+              const list = all();
+              if (!list.length) return;
+              const e = list[Math.floor(Math.random() * list.length)];
+              this.areaHit(e.x, e.y, storm ? 30 : 22, p.pierce, { damage: p.damage, dmgType: storm ? 'energy' : 'sharp' }, ctx);
+              if (storm) this.fx.beam('lightning', [e.x + rand(-40, 40), e.y - 460, e.x, e.y], '#ffd1dc', 4);
+              else this.fx.beam('strike', [e.x - 80, e.y - 300, e.x, e.y], '#b49cff', 2);
+            },
+          });
+        }
+        break;
+      }
+      case 'nightfall':
+        for (const e of all()) {
+          this.applyStatus(e, { kind: 'stun', duration: p.stun, boss: 0.3 }, ctx);
+          this.applyStatus(e, { kind: 'decamo' }, ctx);
+          this.applyStatus(e, { kind: 'vuln', value: p.vuln, duration: p.duration, boss: 1 }, ctx);
+        }
+        this.fx.pulse(t.x, t.y, 1800, 'nova');
+        break;
+      case 'thunderclap':
+        for (const e of all()) {
+          if (dist2(e.x, e.y, t.x, t.y) > p.radius * p.radius) continue;
+          this.applyStatus(e, { kind: 'stun', duration: p.stun, boss: 0.3 }, ctx);
+          this.damageEnemy(e, p.damage, 'energy', ctx);
+        }
+        this.fx.pulse(t.x, t.y, p.radius, 'nova');
+        this.fx.shake(8);
+        break;
+      case 'gooWave': {
+        for (const e of all()) {
+          this.applyStatus(e, { kind: 'stun', duration: p.duration, boss: 0 }, ctx);
+          this.applyStatus(e, { kind: 'slow', value: 0.4, duration: p.duration, boss: p.bossMul }, ctx);
+        }
+        this.fx.pulse(t.x, t.y, 1800, 'nova');
+        for (const e of all().slice(0, 40)) this.fx.explosion(e.x, e.y, 30, 'poison');
+        break;
+      }
+      case 'worldTree': {
+        for (const e of all()) {
+          this.applyStatus(e, { kind: 'stun', duration: e.def.boss ? p.duration * p.bossMul : p.duration, boss: 1 }, ctx);
+          this.damageEnemy(e, p.damage, 'sharp', ctx);
+        }
+        for (const e of all().slice(0, 40)) this.fx.explosion(e.x, e.y, 34, 'poison');
+        this.fx.shake(10);
+        break;
+      }
+      case 'greatGong': {
+        for (const e of all()) {
+          if (!e.def.boss) e.dist = Math.max(0, e.dist - p.push);
+          this.applyStatus(e, { kind: 'stun', duration: p.stun, boss: 0.3 }, ctx);
+          this.damageEnemy(e, p.damage, 'normal', ctx);
+        }
+        this.fx.pulse(t.x, t.y, 1800, 'quake');
+        this.fx.shake(14);
+        break;
+      }
+      case 'symphony':
+        for (const o of this.towers) o.timed.push({ rateMul: p.mul, until: this.time + p.duration, source: ab.id });
+        this.fx.pulse(t.x, t.y, 1800, 'nova');
+        break;
       case 'absoluteZero': {
         for (const e of all()) {
           this.applyStatus(e, { kind: 'freeze', duration: p.duration, boss: p.bossMul, ignoreImmune: true }, ctx);
@@ -2619,6 +2721,7 @@ export class Game {
       savedAt: Date.now(),
       perks: this.config.perks,
       challenge: this.config.challenge,
+      mirror: this.config.mirror,
       towers: this.towers.map((t) => ({
         k: t.isHero ? 'h' : 't',
         id: String(t.typeId),
@@ -2636,7 +2739,7 @@ export class Game {
   }
 
   static restore(s: SaveState, upgradeLimits?: UpgradeLimits): Game {
-    const g = new Game({ mapId: s.mapId, difficulty: s.difficulty, heroId: s.heroId, perks: s.perks, challenge: s.challenge, upgradeLimits });
+    const g = new Game({ mapId: s.mapId, difficulty: s.difficulty, heroId: s.heroId, perks: s.perks, challenge: s.challenge, upgradeLimits, mirror: s.mirror });
     g.round = s.round;
     g.cash = s.cash;
     g.lives = s.lives;

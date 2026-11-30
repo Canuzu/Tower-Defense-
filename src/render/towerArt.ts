@@ -2,7 +2,7 @@ import { shade } from '../core/math';
 import { makeCanvas, ellipse, circle, fillStroke, gloss, eye, star, line, roundRect, ballGrad, vgrad, sparkle, type Ctx, OUTLINE } from './draw';
 import type { Sprite } from './gloopArt';
 
-export type ArtId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'nova' | 'grizz';
+export type ArtId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'nova' | 'grizz' | 'goo' | 'thorn' | 'gong' | 'shade' | 'volt';
 
 const cache = new Map<string, Sprite>();
 let cacheRes = 0;
@@ -21,6 +21,11 @@ export const ART_RADIUS: Record<ArtId, number> = {
   dojo: 26,
   nova: 21,
   grizz: 24,
+  goo: 20,
+  thorn: 20,
+  gong: 24,
+  shade: 21,
+  volt: 22,
 };
 
 /**
@@ -71,6 +76,17 @@ export function drawTowerArt(ctx: Ctx, id: ArtId, r: number, tiers: readonly num
       return drawNova(ctx, r, tiers[0] ?? 1);
     case 'grizz':
       return drawGrizz(ctx, r, tiers[0] ?? 1);
+    // newer bandits only have painted art: fall back to their look-alike's drawing
+    case 'goo':
+      return drawFrost(ctx, r, tiers);
+    case 'thorn':
+      return drawEmber(ctx, r, tiers);
+    case 'gong':
+      return drawDojo(ctx, r, tiers);
+    case 'shade':
+      return drawSpike(ctx, r, [0, 0, 0]);
+    case 'volt':
+      return drawZap(ctx, r, [0, 0, 0]);
   }
 }
 

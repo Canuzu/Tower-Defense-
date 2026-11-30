@@ -18,7 +18,8 @@ export type ProjVisual =
   | 'stinger'
   | 'feather'
   | 'laser'
-  | 'star';
+  | 'star'
+  | 'goo';
 
 export type BoomVisual = 'boom' | 'frost' | 'fire' | 'arcane' | 'nuke' | 'mini' | 'poison';
 
@@ -127,7 +128,7 @@ export interface StrikeAttack extends AttackBase {
   pierce: number;
   statuses?: StatusApply[];
   bossBonus?: number;
-  visual: 'lightning' | 'meteor';
+  visual: 'lightning' | 'meteor' | 'vine';
 }
 
 export interface OrbitAttack extends AttackBase {
@@ -140,7 +141,7 @@ export interface OrbitAttack extends AttackBase {
   /** seconds before the same orbiter can hit the same gloop again */
   hitCooldown: number;
   size: number;
-  visual: 'wisp' | 'blade';
+  visual: 'wisp' | 'blade' | 'petal';
 }
 
 export interface RunnerAttack extends AttackBase {
@@ -176,7 +177,7 @@ export interface TrapAttack extends AttackBase {
   pierce: number;
   tick: number;
   statuses?: StatusApply[];
-  visual: 'honey' | 'coil';
+  visual: 'honey' | 'coil' | 'goo';
 }
 
 export interface TongueAttack extends AttackBase {
@@ -278,7 +279,7 @@ export interface UpgradeDef {
   apply: (s: TowerStats) => void;
 }
 
-export type TowerId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo';
+export type TowerId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'goo' | 'thorn' | 'gong';
 
 export interface TowerDef {
   id: TowerId;

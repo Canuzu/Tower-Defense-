@@ -206,12 +206,12 @@ await scenario('German meta: level-up reveal, wisdom, achievements, daily', { lo
   await page.locator('.reveal .rv-ok').click();
   await page.waitForTimeout(600);
   check('reveal closes', (await page.locator('.reveal-wrap').count()) === 0);
-  await page.locator('.menu-dock .rbtn').nth(2).click();
+  await page.locator('.menu-dock .rbtn').nth(3).click();
   await page.locator('.perk.can').first().click();
   check('a wisdom perk can be bought', (await page.evaluate(() => window.__app.profile.perks.length)) === 1);
   await page.locator('.page-back').click();
   await page.waitForTimeout(400);
-  await page.locator('.menu-dock .rbtn').nth(3).click();
+  await page.locator('.menu-dock .rbtn').nth(4).click();
   await page.waitForTimeout(300);
   check('achievements page opens', (await page.locator('.page').count()) > 0);
   await page.locator('.page-back').click();
@@ -288,6 +288,31 @@ await scenario('Star loot: buy a look with shards, wear it, the battlefield uses
   await page.reload();
   await page.locator('.menu-dock').waitFor();
   check('it survives a reload', await page.evaluate(() => !!window.__app.profile.cosmetics.outfits.spike?.trail));
+});
+
+await scenario('Modes: Boss Onslaught and a challenge start from the Modes page', {}, async (page) => {
+  await page.goto(base + '?dev=1');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await skipIntro(page);
+  await page.locator('.modes-btn').click();
+  await page.locator('.modes').waitFor();
+  check('the Modes page lists the boss card and 6 challenges', (await page.locator('.boss-card').count()) === 1 && (await page.locator('.ch-card').count()) === 6);
+  await page.locator('.mode-map[data-map="autumn"]').click();
+  await page.locator('.boss-card .btn.green').click();
+  await page.waitForFunction(() => window.__app?.game?.config.challenge);
+  const b = await page.evaluate(() => ({ map: window.__app.game.map.id, rush: !!window.__app.game.config.challenge.bossRush, cash: window.__app.game.cash }));
+  check('Boss Onslaught starts on the picked map', b.map === 'autumn' && b.rush && b.cash >= 4000, JSON.stringify(b));
+  await page.evaluate(() => { window.__app.game.startRound(); window.__app.game.speed = 3; });
+  await page.waitForTimeout(2500);
+  const types = await page.evaluate(() => [...new Set(window.__app.game.enemies.map((x) => x.type))]);
+  check('the first wave is a boss wave', types.includes('moab'), JSON.stringify(types));
+  await page.evaluate(() => window.__app.showMenu());
+  await page.locator('.modes-btn').click();
+  await page.locator('.ch-card').last().locator('.btn.green').click();
+  await page.waitForFunction(() => window.__app?.game?.config.challenge);
+  const m = await page.evaluate(() => ({ id: window.__app.game.config.challenge.id, mirrored: !!window.__app.game.map.mirrored }));
+  check('the mirror challenge plays a flipped map', m.id === 'ch-mirror' && m.mirrored, JSON.stringify(m));
 });
 
 await browser.close();

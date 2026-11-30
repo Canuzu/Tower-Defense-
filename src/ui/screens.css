@@ -6288,3 +6288,258 @@ html.reduce-motion .undo-bar * {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
   }
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Modes page (Boss Onslaught + challenges) and the mirror switch on the setup screen
+ * --------------------------------------------------------------------------------------------- */
+
+.modes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  min-width: 0;
+}
+
+.mode-card h2 {
+  --stroke: 5px;
+  margin: 0;
+  font-size: clamp(calc(17px * var(--k, 1)), 3.6vh, calc(24px * var(--k, 1)));
+  line-height: 1.05;
+}
+
+.mode-card p {
+  margin: 0;
+  color: var(--c-muted);
+  font-weight: 600;
+  font-size: clamp(calc(11px * var(--k, 1)), 2vh, calc(13px * var(--k, 1)));
+  line-height: 1.25;
+}
+
+.boss-card {
+  background: linear-gradient(160deg, rgba(255, 110, 60, 0.28), rgba(120, 30, 90, 0.3)), var(--c-panel, #24184f);
+  box-shadow: inset 0 0 0 2px rgba(255, 170, 120, 0.35), 0 4px 0 rgba(9, 4, 28, 0.7);
+}
+
+.mode-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mode-boss-art {
+  width: calc(78px * var(--k, 1));
+  height: calc(78px * var(--k, 1));
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 4px 0 rgba(9, 4, 28, 0.6));
+  animation: mode-bob 2.6s ease-in-out infinite;
+}
+
+@keyframes mode-bob {
+  50% {
+    transform: translateY(-4px) rotate(-3deg);
+  }
+}
+
+.mode-sub {
+  margin: 2px 0 -2px;
+  color: var(--c-muted);
+  font-weight: 900;
+  font-size: calc(12px * var(--k, 1));
+  letter-spacing: 0.06em;
+}
+
+.mode-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-rules li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(9, 4, 28, 0.45);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+  font-weight: 800;
+  font-size: calc(12px * var(--k, 1));
+  line-height: 1.2;
+}
+
+.mode-maps {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.mode-map {
+  position: relative;
+  flex: none;
+  width: calc(104px * var(--k, 1));
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border-radius: var(--r-sm);
+  border: var(--bw) solid var(--c-ink);
+  overflow: hidden;
+  cursor: pointer;
+  background: #140d33;
+  opacity: 0.75;
+  transition: transform 0.12s, opacity 0.12s, box-shadow 0.12s;
+}
+
+.mode-map img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mode-map span {
+  --stroke: 3px;
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  font-size: calc(11px * var(--k, 1));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mode-map.on {
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 3px #ffd166, 0 4px 0 rgba(9, 4, 28, 0.7);
+}
+
+.mode-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.mode-foot > .btn:last-child,
+.mode-foot > button:last-child {
+  margin-left: auto;
+}
+
+.mode-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(150, 110, 255, 0.4), rgba(80, 50, 180, 0.3));
+  box-shadow: inset 0 0 0 2px rgba(200, 170, 255, 0.35);
+  font-weight: 900;
+  font-size: calc(13px * var(--k, 1));
+}
+
+.mode-reward .ico,
+.mode-reward img {
+  width: calc(20px * var(--k, 1));
+  height: calc(20px * var(--k, 1));
+  object-fit: contain;
+}
+
+.mode-reward.done {
+  background: linear-gradient(180deg, rgba(90, 200, 110, 0.45), rgba(40, 130, 70, 0.35));
+  box-shadow: inset 0 0 0 2px rgba(160, 240, 170, 0.4);
+}
+
+.mode-shards {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(230px * var(--k, 1)), 1fr));
+  gap: 10px;
+}
+
+.ch-map {
+  position: relative;
+  aspect-ratio: 16 / 7;
+  margin: -4px -4px 2px;
+  border-radius: var(--r-md);
+  border: var(--bw) solid var(--c-ink);
+  overflow: hidden;
+  box-shadow: 0 3px 0 rgba(9, 4, 28, 0.7);
+}
+
+.ch-map > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ch-map.mirror > img {
+  transform: scaleX(-1);
+}
+
+.ch-where {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+}
+
+.ch-done {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: calc(30px * var(--k, 1));
+  height: calc(30px * var(--k, 1));
+  border-radius: 50%;
+  background: #3fbf5f;
+  border: var(--bw) solid var(--c-ink);
+}
+
+.ch-done .ico,
+.ch-done img {
+  width: 70%;
+  height: 70%;
+}
+
+.ch-card.locked {
+  filter: saturate(0.4) brightness(0.8);
+}
+
+.ch-card.done {
+  box-shadow: inset 0 0 0 2px rgba(160, 240, 170, 0.35), 0 4px 0 rgba(9, 4, 28, 0.7);
+}
+
+.setup-bg.mirror > img {
+  transform: scaleX(-1);
+}
+
+.mirror-ico {
+  font-size: 1.15em;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mirror-btn.on {
+  box-shadow: 0 0 0 3px #c77dff, 0 4px 0 rgba(9, 4, 28, 0.7);
+}

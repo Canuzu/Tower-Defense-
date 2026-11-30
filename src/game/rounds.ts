@@ -189,3 +189,32 @@ export function roundDuration(def: RoundDef): number {
   for (const gr of def.groups) t = Math.max(t, gr.delay + gr.gap * (gr.count - 1));
   return t;
 }
+
+/**
+ * Boss Onslaught: 15 rounds of bosses only, each a bit meaner, with a growing escort of tough
+ * stars from round 5 on and the Star Emperor at the end.
+ */
+export const BOSS_RUSH_ROUNDS = 15;
+export function bossRushRound(n: number): RoundDef {
+  const groups: SpawnGroup[] = [];
+  if (n <= 3) groups.push(g('moab', n + 1, 2.2));
+  else if (n <= 6) {
+    groups.push(g('moab', 3, 1.8));
+    groups.push(g('bfb', n - 3, 3, 4));
+  } else if (n <= 9) {
+    groups.push(g('bfb', 2, 3));
+    groups.push(g('zomg', n - 6, 4, 5));
+  } else if (n <= 12) {
+    groups.push(g('zomg', n - 8, 3.5));
+    groups.push(g('ddt', n - 9, 1.6, 6, 'f'));
+  } else if (n <= 14) {
+    groups.push(g('bfb', 4, 2));
+    groups.push(g('zomg', 4, 3, 4));
+    groups.push(g('ddt', 4, 1.4, 8, 'f'));
+  } else {
+    groups.push(g('zomg', 2, 3));
+    groups.push(g('bad', 1, 1, 6));
+  }
+  if (n >= 5) groups.push(g('ceramic', 10 + n * 3, 0.25, 1, n >= 10 ? 'f' : ''));
+  return { groups, hint: n === 1 ? 'Boss Onslaught: only bosses, and they keep getting bigger.' : n === BOSS_RUSH_ROUNDS ? 'The Star Emperor arrives!' : undefined };
+}

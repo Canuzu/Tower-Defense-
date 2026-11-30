@@ -1,6 +1,7 @@
 import type { SaveState } from '../game/Game';
 import type { ProgressState } from '../game/progression';
 import type { Difficulty } from '../game/types';
+import type { HeroId } from '../game/heroes';
 import { mirrorToNative } from './durable';
 import { defaultCosmetics, type CosmeticsState } from '../game/cosmetics';
 
@@ -39,10 +40,14 @@ export interface Profile {
     maxCash?: number;
     dailies?: number;
   };
-  heroId: 'nova' | 'grizz';
+  heroId: HeroId;
   perks: string[];
   achievements: Record<string, number>;
   dailyDone: Record<string, boolean>;
+  /** fixed challenges and Boss Onslaught won (see game/modes.ts) */
+  modesDone: Record<string, boolean>;
+  /** furthest Boss Onslaught round reached */
+  bossRushBest: number;
   /** bandit progression (see game/progression.ts) */
   towerXp: ProgressState['towerXp'];
   towerXpTotal: ProgressState['towerXpTotal'];
@@ -80,6 +85,8 @@ export const defaultProfile = (): Profile => ({
   perks: [],
   achievements: {},
   dailyDone: {},
+  modesDone: {},
+  bossRushBest: 0,
   towerXp: {},
   towerXpTotal: {},
   towerUnlocks: {},
@@ -123,6 +130,8 @@ export function loadProfile(): Profile {
     perks: p.perks ?? [],
     achievements: p.achievements ?? {},
     dailyDone: p.dailyDone ?? {},
+    modesDone: p.modesDone ?? {},
+    bossRushBest: p.bossRushBest ?? 0,
     towerXp: p.towerXp ?? {},
     towerXpTotal: p.towerXpTotal ?? {},
     towerUnlocks: p.towerUnlocks ?? {},

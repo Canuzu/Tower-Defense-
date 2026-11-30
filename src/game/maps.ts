@@ -52,6 +52,8 @@ export interface MapDef {
    * placed on any route.
    */
   shift?: { every: number; groups: number[][] };
+  /** set on the flipped copy a mirror-map game plays on (see mirrorMap) */
+  mirrored?: boolean;
 }
 
 const meadow: MapDef = {
@@ -467,3 +469,13 @@ const magma: MapDef = {
 
 export const MAPS: MapDef[] = [meadow, caverns, fjord, forge, candy, rivers, autumn, tunnels, drift, crossing, spiral, magma];
 export const MAP_BY_ID: Record<string, MapDef> = Object.fromEntries(MAPS.map((m) => [m.id, m]));
+
+/** Mirror map: the same map flipped left to right (the stars enter from the other side). */
+export function mirrorMap(m: MapDef): MapDef {
+  return {
+    ...m,
+    mirrored: true,
+    paths: m.paths.map((p) => p.map(([x, y]) => [WORLD_W - x, y] as [number, number])),
+    obstacles: m.obstacles.map((o) => ({ ...o, x: WORLD_W - o.x, rot: o.rot !== undefined ? -o.rot : undefined })),
+  };
+}

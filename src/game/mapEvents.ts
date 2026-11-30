@@ -193,3 +193,8 @@ export function inZones(zones: readonly MapEventZone[], x: number, y: number): b
   }
   return false;
 }
+
+/** The event with its zones flipped left to right (mirror maps). */
+export function mirrorEvent(def: MapEventDef): MapEventDef {
+  return { ...def, zones: def.zones.map((z) => ({ ...z, x: 1600 - z.x })) };
+}

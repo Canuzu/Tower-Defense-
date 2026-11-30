@@ -1,3 +1,4 @@
+import { makeCanvas } from './draw';
 import { drawRoutes } from './routes';
 import type { Game } from '../game/Game';
 import { DUO_WINDUP } from '../game/duos';
@@ -502,27 +503,42 @@ export class Renderer {
     const res = Math.min(this.res, maxRes);
     const view = this.viewRect();
     // phones (wider than 16:9) never see the painted bands: skip the extended painting there
-    const wantExt = !!art && Renderer.wantsExt(view);
+    // mirror maps flip the painting (no extended painting for them)
+    const mirror = !!g.map.mirrored;
+    const wantExt = !!art && !mirror && Renderer.wantsExt(view);
     if (!wantExt) releaseMapExt();
     const ext = wantExt ? mapExtArt(g.map.id) : null;
     const depth = this.depthOverride ?? mapDepth(g.map.id);
+    const mapKey = g.map.id + (mirror ? '~' : '');
     const mv = this.mapView;
     const viewMoved = Math.abs(view.x0 + view.x1 - mv.x0 - mv.x1) > 80 || Math.abs(view.y0 + view.y1 - mv.y0 - mv.y1) > 80 || Math.abs(view.x1 - view.x0 - (mv.x1 - mv.x0)) > 120 || Math.abs(view.y1 - view.y0 - (mv.y1 - mv.y0)) > 120;
     const stale =
-      !this.mapCanvas || this.mapId !== g.map.id || res > this.mapRes * 1.04 || res < this.mapRes * 0.8 || this.mapExt !== !!ext || this.mapDepth !== depth || (depth > 0 && viewMoved);
+      !this.mapCanvas || this.mapId !== mapKey || res > this.mapRes * 1.04 || res < this.mapRes * 0.8 || this.mapExt !== !!ext || this.mapDepth !== depth || (depth > 0 && viewMoved);
     if (!stale) return;
-    const changed = this.mapId !== g.map.id || this.painted !== !!art;
+    const changed = this.mapId !== mapKey || this.painted !== !!art;
     this.painted = !!art;
     // never two full-size map canvases at once
     this.dropMap();
-    if (art) this.mapCanvas = renderPaintedMap(art.img, art.img.naturalWidth || art.w, art.img.naturalHeight || art.h, res, { ext, depth, view });
+    if (art) {
+      const iw = art.img.naturalWidth || art.w;
+      const ih = art.img.naturalHeight || art.h;
+      let src: CanvasImageSource = art.img;
+      if (mirror) {
+        const [fc, fctx] = makeCanvas(iw, ih);
+        fctx.setTransform(-1, 0, 0, 1, iw, 0);
+        fctx.drawImage(art.img, 0, 0);
+        src = fc;
+      }
+      this.mapCanvas = renderPaintedMap(src, iw, ih, res, { ext, depth, view });
+      if (mirror) (src as HTMLCanvasElement).width = 0;
+    }
     else {
       this.mapCanvas = renderMap(g.map, g.paths, res);
       depthPassProcedural(this.mapCanvas, depth, res, view);
     }
     this.mapBleedY = by;
     this.mapRes = res;
-    this.mapId = g.map.id;
+    this.mapId = mapKey;
     this.mapExt = !!ext;
     this.mapDepth = depth;
     this.mapView = { ...view };
@@ -1150,8 +1166,9 @@ export class Renderer {
   private drawTrap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, visual: string, lifeFrac: number) {
     const a = Math.min(1, lifeFrac * 4);
     ctx.globalAlpha = a;
-    if (visual === 'honey') {
-      // glossy amber puddle with a darker rim and drips
+    if (visual === 'honey' || visual === 'goo') {
+      const goo = visual === 'goo';
+      // glossy puddle (amber honey or green goo) with a darker rim and drips
       const k = this.time * 1.5 + x * 0.01;
       ctx.beginPath();
       const n = 9;
@@ -1169,12 +1186,12 @@ export class Renderer {
       }
       ctx.closePath();
       const grad = ctx.createRadialGradient(x - r * 0.25, y - r * 0.2, r * 0.1, x, y, r);
-      grad.addColorStop(0, 'rgba(255,226,120,0.92)');
-      grad.addColorStop(0.6, 'rgba(250,170,20,0.85)');
-      grad.addColorStop(1, 'rgba(200,110,0,0.85)');
+      grad.addColorStop(0, goo ? 'rgba(200,255,120,0.9)' : 'rgba(255,226,120,0.92)');
+      grad.addColorStop(0.6, goo ? 'rgba(110,210,40,0.85)' : 'rgba(250,170,20,0.85)');
+      grad.addColorStop(1, goo ? 'rgba(50,140,20,0.85)' : 'rgba(200,110,0,0.85)');
       ctx.fillStyle = grad;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(140,70,0,0.75)';
+      ctx.strokeStyle = goo ? 'rgba(30,90,10,0.75)' : 'rgba(140,70,0,0.75)';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.beginPath();
@@ -1460,6 +1477,28 @@ export class Renderer {
         const ang = tw.orbitPhase + (i / o.count) * TAU;
         const x = tw.x + Math.cos(ang) * o.orbitRadius;
         const y = tw.y + Math.sin(ang) * o.orbitRadius * 0.85 - 8;
+        if (o.visual === 'petal') {
+          // a pink blossom petal spinning along the ring
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(ang * 2 + i);
+          const sz = o.size;
+          const grad = ctx.createLinearGradient(-sz, 0, sz, 0);
+          grad.addColorStop(0, '#ffd6ec');
+          grad.addColorStop(1, '#ff5fa8');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.9, 0);
+          ctx.quadraticCurveTo(-sz * 0.1, -sz * 0.75, sz * 0.9, 0);
+          ctx.quadraticCurveTo(-sz * 0.1, sz * 0.75, -sz * 0.9, 0);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(160,30,90,0.7)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+          if (this.dt > 0 && Math.random() < 0.08 && !this.reducedEffects) this.particles.spawn(PK.Spark, x, y, { life: 0.4, size: 5, color: '#ff9ecb' });
+          continue;
+        }
         if (!drawOrbiterSprite(ctx, o.visual, x, y, ang, o.size, res, tx, ty)) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
@@ -1809,6 +1848,35 @@ export class Renderer {
         ctx.fill();
         ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(glowSprite('#7fd6ff'), -12 * k, -12 * k, 24 * k, 24 * k);
+        break;
+      }
+      case 'goo': {
+        // a wobbling green slime blob
+        const w = 1 + Math.sin(this.time * 18 + p.x * 0.05) * 0.12;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.6;
+        ctx.drawImage(glowSprite('#8cff4a'), -16 * size, -16 * size, 32 * size, 32 * size);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 9 * size * w, (7 * size) / w, 0, 0, TAU);
+        const gg = ctx.createRadialGradient(-3 * size, -3 * size, 1, 0, 0, 9 * size);
+        gg.addColorStop(0, '#e6ffb0');
+        gg.addColorStop(0.5, '#7bd23a');
+        gg.addColorStop(1, '#3a8a16');
+        ctx.fillStyle = gg;
+        ctx.fill();
+        ctx.strokeStyle = '#2a5f10';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(-10 * size, 0, 4 * size, 3 * size, 0, 0, TAU);
+        ctx.fillStyle = '#7bd23a';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-2.5 * size, -2.5 * size, 2 * size, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.fill();
         break;
       }
       case 'iceball':

@@ -859,6 +859,12 @@ export class Hud {
   private startPlacing(kind: 'tower' | 'hero', id: TowerId | HeroId, e: PointerEvent | null, fromCard: boolean) {
     audio.unlock();
     const cost = kind === 'tower' ? this.game.towerCost(id as TowerId) : this.game.heroCost(id as HeroId);
+    if (kind === 'tower' && this.game.atTowerCap) {
+      const card = this.cards.get(kind + ':' + id);
+      if (card) this.sourceError(card, tr('Max {n}', { n: this.game.config.challenge?.maxTowers ?? 0 }));
+      else audio.play('error');
+      return;
+    }
     if (!this.game.sandbox && this.game.cash < cost) {
       const card = this.cards.get(kind + ':' + id);
       if (card) this.sourceError(card, tr('Missing {n}', { n: num(cost - this.game.cash) }));
@@ -1708,12 +1714,15 @@ export class Hud {
       toggle(card, 'locked', !unlocked || banned);
       toggle(card, 'banned', banned);
       toggle(card, 'placed', placedHero);
-      toggle(card, 'poor', unlocked && !banned && !placedHero && !g.sandbox && g.cash < cost);
+      const capped = kind === 'tower' && unlocked && !banned && g.atTowerCap;
+      toggle(card, 'capped', capped);
+      toggle(card, 'poor', unlocked && !banned && !placedHero && (capped || (!g.sandbox && g.cash < cost)));
       // a card saying why it cannot be used keeps that text for its moment
       if (this.errUntil.has(card)) continue;
       const pv = card.querySelector('.pv') as HTMLElement;
       if (!unlocked) setText(pv, tr('Lv {n}', { n: kind === 'tower' ? TOWERS[id as TowerId].unlock : HEROES[id as HeroId].unlock }));
       else if (placedHero) setText(pv, tr('Lv {n}', { n: g.hero!.heroLevel }));
+      else if (capped) setText(pv, tr('Max {n}', { n: g.config.challenge?.maxTowers ?? 0 }));
       else setText(pv, num(cost));
       if (kind === 'hero') {
         // the hero card shows the hero's current look
