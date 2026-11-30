@@ -15,6 +15,7 @@ import { audio } from '../audio/audio';
 import { Hud } from './hud';
 import { h, clear } from './dom';
 import { setHaptics, haptic } from './haptics';
+import { playIntro } from './intro';
 import { loadProfile, saveProfile, loadGame, saveGame, clearGame, latestSave, levelFromXp, wisdomPoints, isNew, markSeen, xpForLevel, type Profile, type SeenKind } from '../save/storage';
 import { PERKS } from '../game/perks';
 import { perksPage, achievementsPage, dailyPage, achievementIcon } from './meta';
@@ -146,6 +147,8 @@ export class App {
     });
     this.resize();
     this.showMenu();
+    // the very first start opens with the intro (?intro=1 replays it)
+    if (!this.profile.introSeen || new URLSearchParams(location.search).has('intro')) this.playIntro();
     prepareMapThumbs(MAPS);
     requestAnimationFrame(this.frame);
   }
@@ -291,6 +294,17 @@ export class App {
     this.hud = null;
     this.game = null;
     this.renderer.setGame(null);
+  }
+
+  /** The first-start intro over the menu; the menu plays its entrance again when it ends. */
+  playIntro() {
+    playIntro(this.root, () => {
+      if (!this.profile.introSeen) {
+        this.profile.introSeen = true;
+        saveProfile(this.profile);
+      }
+      if (this.scene === 'menu') this.showMenu();
+    });
   }
 
   private tap(fn: () => void) {
@@ -1443,6 +1457,17 @@ export class App {
           sw(uiIcon('fast', '⏩'), t('Auto-start rounds by default'), s.autoStart, (x) => (s.autoStart = x)),
           sw(uiIcon('chart', '📈'), t('Show FPS'), s.showFps, (x) => (s.showFps = x)),
           h('div', { class: 'setting full' }, label(uiIcon('globe', '🌐'), t('Language')), seg),
+          this.scene === 'menu'
+            ? btn(
+                t('Watch the intro'),
+                'blue',
+                this.tap(() => {
+                  host.close();
+                  this.playIntro();
+                }),
+                { size: 'small', cls: 'setting-intro', icon: uiIcon('play', '▶') },
+              )
+            : null,
         ),
         h('p', { class: 'settings-foot-note' }, t('Star Bandits v0.1 · Made with ❤️')),
       ],

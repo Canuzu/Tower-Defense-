@@ -20,6 +20,8 @@ export interface Profile {
   medals: Record<string, Partial<Record<Difficulty, boolean>>>;
   settings: Settings;
   tutorialDone: boolean;
+  /** the first-start intro has played (or was skipped) */
+  introSeen: boolean;
   stats: {
     games: number;
     wins: number;
@@ -69,6 +71,7 @@ export const defaultProfile = (): Profile => ({
   medals: {},
   settings: { sfx: 0.8, music: 0.45, haptics: true, reducedEffects: false, autoStart: false, showFps: false, lang: 'auto' },
   tutorialDone: false,
+  introSeen: false,
   stats: { games: 0, wins: 0, pops: 0, bossesPopped: 0, bestRound: 0 },
   heroId: 'nova',
   perks: [],
@@ -120,6 +123,8 @@ export function loadProfile(): Profile {
     towerXpTotal: p.towerXpTotal ?? {},
     towerUnlocks: p.towerUnlocks ?? {},
     seenBosses: p.seenBosses ?? [],
+    // profiles from before the intro existed have played already: no intro for them
+    introSeen: p.introSeen ?? (!!p.tutorialDone || (p.xp ?? 0) > 0),
     // profiles from before NEW pills / the level-up reveal: what they already have is not news
     seen: p.seen ?? [],
     seenBase: p.seenBase ?? levelFromXp(p.xp ?? 0).level,

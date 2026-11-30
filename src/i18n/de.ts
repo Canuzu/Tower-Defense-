@@ -925,4 +925,11 @@ export const DE: Record<string, string> = {
   'You get 1 point back.': 'Du bekommst 1 Punkt zurück.',
   'You get {n} points back.': 'Du bekommst {n} Punkte zurück.',
   'Perks reset · {n} points back': 'Perks zurückgesetzt · {n} Punkte zurück',
+  // first-start intro
+  Skip: 'Überspringen',
+  'A quiet night in Raccoon Valley…': 'Eine ruhige Nacht im Waschbärtal …',
+  'Then the stars fell from the sky. And they were GRUMPY.': 'Dann fielen die Sterne vom Himmel. Und sie waren RICHTIG grummelig.',
+  'They are after the bandits’ treasure stash!': 'Sie wollen an das Schatzlager der Bande!',
+  'Time for the STAR BANDITS!': 'Zeit für die STAR BANDITS!',
+  'Watch the intro': 'Intro ansehen',
 };

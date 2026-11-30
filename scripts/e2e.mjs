@@ -44,11 +44,18 @@ const game = (page) => page.evaluate(() => {
   return g && { towers: g.towers.length, cash: Math.floor(g.cash), round: g.round, lives: g.lives, active: g.roundActive, over: g.over, won: g.won };
 });
 
+/** A fresh profile starts with the intro: skip it. */
+async function skipIntro(page) {
+  await page.locator('.in-skip').click();
+  await page.locator('.intro').waitFor({ state: 'detached' });
+}
+
 /** Fresh profile, menu -> first map -> difficulty -> game. */
 async function startFirstMap(page, diff = 1, query = '') {
   await page.goto(base + query);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await skipIntro(page);
   await page.locator('.btn.big').click();
   await page.locator('.mapcard').first().click();
   await page.locator('.diff-tile').nth(diff).click();
@@ -56,6 +63,25 @@ async function startFirstMap(page, diff = 1, query = '') {
   await page.waitForFunction(() => window.__app?.game && window.__app.renderer);
   await page.waitForTimeout(300);
 }
+
+await scenario('First start: the intro plays, taps advance it, and it only plays once', {}, async (page) => {
+  await page.goto(base);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.locator('.intro').waitFor();
+  check('intro opens on the first start', true);
+  for (let i = 0; i < 3; i++) await page.locator('.intro').click({ position: { x: 300, y: 300 } });
+  await page.locator('.in-go').waitFor({ state: 'visible' });
+  check('taps reach the last beat', await page.locator('.intro.beat-3').count() === 1);
+  await page.waitForTimeout(1600);
+  await page.locator('.in-go').click();
+  await page.locator('.intro').waitFor({ state: 'detached' });
+  check('"Let\'s go" closes it and marks it seen', await page.evaluate(() => window.__app.profile.introSeen));
+  await page.reload();
+  await page.locator('.menu-dock').waitFor();
+  await page.waitForTimeout(500);
+  check('no intro on the next start', (await page.locator('.intro').count()) === 0);
+});
 
 await scenario('Desktop: tutorial, placing, round, upgrade, game over, retry, victory', {}, async (page) => {
   await startFirstMap(page);
@@ -133,6 +159,7 @@ await scenario('Desktop: tutorial, placing, round, upgrade, game over, retry, vi
 
 await scenario('Phone (touch, 844x390): drag and tap placement', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, async (page, ctx) => {
   await page.goto(base + '?dev=1');
+  await skipIntro(page);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const tap = async (x, y) => { await touch('touchStart', x, y); await touch('touchEnd', x, y); await page.waitForTimeout(150); };
@@ -170,6 +197,7 @@ await scenario('German meta: level-up reveal, wisdom, achievements, daily', { lo
   await page.goto(base);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await skipIntro(page);
   await page.locator('.menu-dock').waitFor();
   check('German UI', (await page.locator('.btn.big').innerText()).toUpperCase().includes('SPIELEN'));
   await page.evaluate(() => { const a = window.__app; a.profile.xp = 9000; a.profile.stats.pops = 1500; a.showMenu(); });
