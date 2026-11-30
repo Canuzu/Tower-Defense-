@@ -152,7 +152,7 @@ const volt: HeroDef = {
   desc: 'A daredevil electrician. Lightning jumps from star to star, and later a whole storm comes down.',
   cost: 800,
   radius: 22,
-  color: '#e63946',
+  color: '#3fd8e8',
   unlock: 10,
   base: () => ({
     range: 140,

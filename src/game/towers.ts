@@ -1659,7 +1659,7 @@ const gong: TowerDef = {
   cost: 750,
   radius: 24,
   unlock: 11,
-  color: '#3f8fd8',
+  color: '#9a4fd8',
   hotkey: 'd',
   base: () =>
     base({
