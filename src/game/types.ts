@@ -84,8 +84,11 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyDef> = {
 };
 
 export interface StatusApply {
-  kind: 'slow' | 'freeze' | 'stun' | 'burn' | 'poison' | 'mark' | 'vuln' | 'decamo' | 'knockback' | 'shock';
-  /** slow: speed multiplier (0.6 = 40% slower); mark: damage multiplier; vuln/shock: flat extra dmg; knockback: px */
+  kind: 'slow' | 'freeze' | 'stun' | 'burn' | 'poison' | 'mark' | 'vuln' | 'decamo' | 'knockback' | 'shock' | 'steal';
+  /**
+   * slow: speed multiplier (0.6 = 40% slower); mark: damage multiplier; vuln/shock: flat extra dmg; knockback: px;
+   * steal: share of the star's speed taken away for good (its shield, regrowth and camo are always taken)
+   */
   value?: number;
   duration?: number;
   /** damage per second for burn/poison */

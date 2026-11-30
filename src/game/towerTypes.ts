@@ -70,6 +70,8 @@ export interface ShootAttack extends AttackBase {
   kind: 'shoot';
   proj: ProjDef;
   count: number;
+  /** wild: picks a random star in range instead of following the targeting priority */
+  wild?: boolean;
   /** total spread in degrees across `count` projectiles; 360 = full circle */
   spread: number;
   /** random aim jitter in degrees */
@@ -89,7 +91,12 @@ export interface PulseAttack extends AttackBase {
   pierce: number;
   statuses: StatusApply[];
   ignoreImmune?: boolean;
-  visual: 'frost' | 'slam' | 'shock';
+  visual: 'frost' | 'slam' | 'shock' | 'gravity';
+  /**
+   * gravity: hit stars are pulled together along the track by `pull` (0..1 of the way to the group's
+   * middle) and crash into each other: `crash` extra damage for every other star close by (max 8)
+   */
+  gather?: { pull: number; crash: number };
 }
 
 export interface HitscanAttack extends AttackBase {
@@ -107,6 +114,8 @@ export interface HitscanAttack extends AttackBase {
   critMul?: number;
   stripFortify?: boolean;
   global?: boolean;
+  /** stretchy arm instead of a tracer line */
+  arm?: boolean;
 }
 
 export interface ChainAttack extends AttackBase {
@@ -177,7 +186,9 @@ export interface TrapAttack extends AttackBase {
   pierce: number;
   tick: number;
   statuses?: StatusApply[];
-  visual: 'honey' | 'coil' | 'goo';
+  visual: 'honey' | 'coil' | 'goo' | 'lava' | 'crystal';
+  /** a wall: stars cannot pass until they have bitten through this many points */
+  block?: number;
 }
 
 export interface TongueAttack extends AttackBase {
@@ -279,7 +290,7 @@ export interface UpgradeDef {
   apply: (s: TowerStats) => void;
 }
 
-export type TowerId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'goo' | 'thorn' | 'gong';
+export type TowerId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'goo' | 'thorn' | 'gong' | 'wild' | 'drake' | 'stretch' | 'ghost' | 'magma' | 'thief' | 'gravity' | 'golem';
 
 export interface TowerDef {
   id: TowerId;

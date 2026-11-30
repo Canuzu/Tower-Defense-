@@ -266,6 +266,8 @@ export class Game {
   private grid = new SpatialGrid<Enemy>(64);
   private tmp: Enemy[] = [];
   private tmp2: Enemy[] = [];
+  /** crystal walls standing on the track this step (see blockAtWall) */
+  private walls: Trap[] = [];
   private nextId = 1;
   private acc = 0;
   private buffsDirty = true;
@@ -1045,6 +1047,8 @@ export class Game {
     }
 
     this.updateMapEvent(dt);
+    this.walls.length = 0;
+    for (const t of this.towers) for (const tr of t.traps) if (tr.alive && tr.hp !== undefined) this.walls.push(tr);
     this.updateEnemies(dt);
     this.rebuildGrid();
     this.updateTowers(dt);
@@ -1240,7 +1244,9 @@ export class Game {
 
       if (e.freezeT <= 0 && e.stunT <= 0) {
         const slow = Math.min(e.slowMul, e.auraSlow) * this.eventSpeed(e);
+        const before = e.dist;
         e.dist += BASE_SPEED * e.def.speed * e.speedMul * slow * dt;
+        if (this.walls.length) this.blockAtWall(e, before, dt);
       }
       const path = this.paths[e.pathIndex];
       if (e.dist >= path.length) {
@@ -1248,6 +1254,25 @@ export class Game {
         continue;
       }
       this.placeEnemy(e);
+    }
+  }
+
+  /** Crystal walls on the track: a star walking into one stops there and bites at it. */
+  private blockAtWall(e: Enemy, before: number, dt: number) {
+    for (const w of this.walls) {
+      if (!w.alive || w.pathIndex !== e.pathIndex || w.dist === undefined) continue;
+      const front = w.dist - w.radius * 0.55;
+      if (before > front + 2 || e.dist < front) continue;
+      e.dist = Math.max(before, front);
+      // bigger stars bite harder; bosses smash through quickly
+      const bite = (e.def.boss ? 60 + e.def.tier * 20 : 2 + e.def.tier * 1.5) * dt;
+      w.hp = (w.hp ?? 0) - bite;
+      if (w.hp <= 0) {
+        w.alive = false;
+        this.fx.explosion(w.x, w.y, w.radius, 'frost');
+        this.fx.sound('pop', 0.6);
+      }
+      return;
     }
   }
 
@@ -1461,6 +1486,33 @@ export class Game {
       case 'knockback':
         e.dist = Math.max(0, e.dist - (st.value ?? 10) * m);
         break;
+      case 'steal': {
+        // takes the star's tricks away for good; nobody uses them (they are just gone)
+        if (e.robbed) break;
+        let took = false;
+        if (e.fortified) {
+          e.fortified = false;
+          e.maxHp /= 2;
+          e.hp = Math.min(e.hp, e.maxHp);
+          took = true;
+        }
+        if (e.regrowMax) {
+          e.regrowMax = null;
+          took = true;
+        }
+        if (e.camo && !e.def.camo) {
+          e.camo = false;
+          took = true;
+        }
+        const v = (st.value ?? 0) * m;
+        if (v > 0) {
+          e.speedMul *= 1 - v;
+          took = true;
+        }
+        e.robbed = true;
+        if (took) this.fx.text(e.x, e.y - e.radius - 6, 'STOLEN!', '#c9a6ff', 13);
+        break;
+      }
     }
   }
 
@@ -1621,9 +1673,21 @@ export class Game {
     return p;
   }
 
+  /** A random star in range (wild attackers ignore the targeting priority). */
+  private randomTarget(t: Tower, range: number): Enemy | null {
+    const list = this.enemiesNear(t.x, t.y, range, this.tmp2);
+    let n = 0;
+    let pick: Enemy | null = null;
+    for (const e of list) {
+      if (!e.alive || (e.camo && !t.camo)) continue;
+      if (Math.random() * ++n < 1) pick = e;
+    }
+    return pick;
+  }
+
   private fireShoot(t: Tower, a: ShootAttack): boolean {
     const range = t.range * (a.rangeMul ?? 1);
-    const target = this.findTarget(t, range);
+    const target = a.wild ? this.randomTarget(t, range) : this.findTarget(t, range);
     if (!target) return false;
     const aim = this.sample;
     const travel = Math.sqrt(dist2(t.x, t.y, target.x, target.y)) / a.proj.speed;
@@ -1676,17 +1740,47 @@ export class Game {
     let pierce = a.pierce + t.buffs.pierceAdd;
     const dmg = a.damage + (a.damage > 0 ? t.buffs.damageAdd : 0);
     const targets = list.slice();
+    const hit: Enemy[] = [];
     for (const e of targets) {
       if (pierce <= 0) break;
       if (!e.alive || (e.camo && !t.camo)) continue;
       this.hitWith(e, { damage: dmg, dmgType: a.dmgType, statuses: a.statuses }, ctx);
+      if (e.alive) hit.push(e);
       pierce--;
     }
+    if (a.gather && hit.length) this.gather(hit, a.gather, ctx);
     t.fireAnim = 0;
     this.fx.pulse(t.x, t.y, r, a.visual);
     this.fx.fire(t, t.angle);
     if (a.visual === 'slam') this.fx.shake(1.5);
     return true;
+  }
+
+  /** Gravity pulse: pulls the hit stars together on each path, then they crash into each other. */
+  private gather(hit: Enemy[], g: { pull: number; crash: number }, ctx: HitCtx) {
+    const byPath = new Map<number, Enemy[]>();
+    for (const e of hit) {
+      const arr = byPath.get(e.pathIndex);
+      if (arr) arr.push(e);
+      else byPath.set(e.pathIndex, [e]);
+    }
+    for (const group of byPath.values()) {
+      let mid = 0;
+      for (const e of group) mid += e.dist;
+      mid /= group.length;
+      for (const e of group) {
+        const k = e.def.boss ? g.pull * 0.25 : g.pull;
+        e.dist += (mid - e.dist) * k;
+        this.placeEnemy(e);
+      }
+    }
+    if (g.crash <= 0) return;
+    for (const e of hit) {
+      if (!e.alive) continue;
+      let n = 0;
+      for (const o of hit) if (o !== e && o.alive && dist2(o.x, o.y, e.x, e.y) < 38 * 38) n++;
+      if (n > 0) this.damageEnemy(e, g.crash * Math.min(8, n), 'normal', ctx);
+    }
   }
 
   private fireHitscan(t: Tower, a: HitscanAttack): boolean {
@@ -1710,7 +1804,8 @@ export class Game {
       target.hp = Math.min(target.hp, target.maxHp);
     }
     this.hitWith(target, info, ctx);
-    this.fx.beam('tracer', [t.x, t.y - 8, tx, ty], crit ? '#ff5d5d' : '#fff6c2', crit ? 4 : 2);
+    if (a.arm) this.fx.beam('tongue', [t.x, t.y - 14, tx, ty], crit ? '#ff9a6a' : '#e8b07a', 7);
+    else this.fx.beam('tracer', [t.x, t.y - 8, tx, ty], crit ? '#ff5d5d' : '#fff6c2', crit ? 4 : 2);
     if (crit) this.fx.text(tx, ty - 20, 'CRIT!', '#ff5d5d', 16);
     if (a.ricochet) {
       const hit = new Set<number>([target.id]);
@@ -2048,6 +2143,10 @@ export class Game {
       owner: t,
       attackId: a.id,
       visual: a.visual,
+      pathIndex: spot.pathIndex,
+      dist: spot.dist,
+      hp: a.block,
+      maxHp: a.block,
     });
     t.fireAnim = 0;
     return true;

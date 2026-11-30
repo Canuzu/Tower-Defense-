@@ -39,7 +39,7 @@ export interface FxSink {
   pop(e: Enemy): void;
   immune(x: number, y: number): void;
   explosion(x: number, y: number, radius: number, visual: BoomVisual): void;
-  pulse(x: number, y: number, radius: number, visual: 'frost' | 'slam' | 'shock' | 'nova' | 'quake'): void;
+  pulse(x: number, y: number, radius: number, visual: 'frost' | 'slam' | 'shock' | 'nova' | 'quake' | 'gravity'): void;
   fire(t: Tower, angle: number): void;
   beam(kind: BeamKind, pts: number[], color: string, width: number): void;
   /** `coin`: the text is a cash amount (drawn with the paw coin, never a "$"). */

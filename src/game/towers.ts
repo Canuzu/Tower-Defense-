@@ -1,3 +1,4 @@
+import { NEW_TOWERS } from './towers2';
 import { atk, ability, setAbility, type TowerDef, type TowerId, type TowerStats, type ProjDef } from './towerTypes';
 
 const base = (partial: Partial<TowerStats> & { range: number }): TowerStats => ({
@@ -1759,5 +1760,5 @@ const gong: TowerDef = {
   ],
 };
 
-export const TOWERS: Record<TowerId, TowerDef> = { spike, boomer, frost, hoot, ember, zap, buzz, acorn, dojo, goo, thorn, gong };
-export const TOWER_ORDER: TowerId[] = ['spike', 'boomer', 'frost', 'hoot', 'ember', 'zap', 'buzz', 'acorn', 'dojo', 'goo', 'thorn', 'gong'];
+export const TOWERS: Record<TowerId, TowerDef> = { spike, boomer, frost, hoot, ember, zap, buzz, acorn, dojo, goo, thorn, gong, ...NEW_TOWERS };
+export const TOWER_ORDER: TowerId[] = ['spike', 'boomer', 'frost', 'hoot', 'ember', 'zap', 'buzz', 'acorn', 'dojo', 'goo', 'thorn', 'gong', 'stretch', 'magma', 'ghost', 'wild', 'drake', 'thief', 'gravity', 'golem'];

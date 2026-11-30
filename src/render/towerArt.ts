@@ -2,7 +2,7 @@ import { shade } from '../core/math';
 import { makeCanvas, ellipse, circle, fillStroke, gloss, eye, star, line, roundRect, ballGrad, vgrad, sparkle, type Ctx, OUTLINE } from './draw';
 import type { Sprite } from './gloopArt';
 
-export type ArtId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'nova' | 'grizz' | 'goo' | 'thorn' | 'gong' | 'shade' | 'volt';
+export type ArtId = 'spike' | 'boomer' | 'frost' | 'hoot' | 'ember' | 'zap' | 'buzz' | 'acorn' | 'dojo' | 'nova' | 'grizz' | 'goo' | 'thorn' | 'gong' | 'shade' | 'volt' | 'wild' | 'drake' | 'stretch' | 'ghost' | 'magma' | 'thief' | 'gravity' | 'golem';
 
 const cache = new Map<string, Sprite>();
 let cacheRes = 0;
@@ -26,6 +26,14 @@ export const ART_RADIUS: Record<ArtId, number> = {
   gong: 24,
   shade: 21,
   volt: 22,
+  wild: 24,
+  drake: 22,
+  stretch: 21,
+  ghost: 22,
+  magma: 23,
+  thief: 21,
+  gravity: 22,
+  golem: 24,
 };
 
 /**
@@ -86,6 +94,18 @@ export function drawTowerArt(ctx: Ctx, id: ArtId, r: number, tiers: readonly num
     case 'shade':
       return drawSpike(ctx, r, [0, 0, 0]);
     case 'volt':
+      return drawZap(ctx, r, [0, 0, 0]);
+    case 'wild':
+    case 'magma':
+    case 'golem':
+      return drawDojo(ctx, r, [0, 0, 0]);
+    case 'drake':
+      return drawEmber(ctx, r, [0, 0, 0]);
+    case 'stretch':
+    case 'thief':
+      return drawSpike(ctx, r, [0, 0, 0]);
+    case 'ghost':
+    case 'gravity':
       return drawZap(ctx, r, [0, 0, 0]);
   }
 }

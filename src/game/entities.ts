@@ -50,6 +50,8 @@ export class Enemy implements Positioned {
   speedMul = 1;
   /** the extremely rare Wonder Star (a Lucky Star variant, see Game.announceWonder) */
   wonder = false;
+  /** a Shadow Thief already took its shield, regrowth, camo and some speed */
+  robbed = false;
 
   constructor(
     public id: number,
@@ -168,7 +170,12 @@ export interface Trap {
   tickT: number;
   owner: Tower;
   attackId: string;
-  visual: 'honey' | 'coil' | 'goo';
+  visual: 'honey' | 'coil' | 'goo' | 'lava' | 'crystal';
+  /** walls: where on which path it stands and the points left before the stars bite through */
+  pathIndex?: number;
+  dist?: number;
+  hp?: number;
+  maxHp?: number;
 }
 
 export interface Drop {

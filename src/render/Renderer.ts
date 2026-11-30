@@ -696,7 +696,7 @@ export class Renderer {
     for (const tw of g.towers) {
       for (const tr of tw.traps) {
         const age = tr.maxLife - tr.life;
-        if (!drawTrapSprite(ctx, tr.x, tr.y, tr.radius, tr.visual, tr.life / tr.maxLife, this.time, res, age)) this.drawTrap(ctx, tr.x, tr.y, tr.radius, tr.visual, tr.life / tr.maxLife);
+        if (!drawTrapSprite(ctx, tr.x, tr.y, tr.radius, tr.visual, tr.life / tr.maxLife, this.time, res, age)) this.drawTrap(ctx, tr.x, tr.y, tr.radius, tr.visual, tr.life / tr.maxLife, tr.hp !== undefined ? Math.max(0, tr.hp / (tr.maxHp || 1)) : 1);
       }
     }
 
@@ -1142,10 +1142,84 @@ export class Renderer {
     this.particles.spawn(PK.Text, x, y - 30, { vy: -45, drag: 1.4, life: 1.2, text: `+${n} ✦`, color: '#d9c2ff', font: n >= 5 ? 22 : 16 });
   }
 
-  private drawTrap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, visual: string, lifeFrac: number) {
+  private drawTrap(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, visual: string, lifeFrac: number, hpFrac = 1) {
     const a = Math.min(1, lifeFrac * 4);
     ctx.globalAlpha = a;
-    if (visual === 'honey' || visual === 'goo') {
+    if (visual === 'lava') {
+      // a glowing pool of lava with a dark crust, bubbling
+      const k = this.time * 2 + x * 0.01;
+      ctx.beginPath();
+      const n = 10;
+      for (let i = 0; i <= n; i++) {
+        const ang = (i / n) * TAU;
+        const rr = r * (0.84 + Math.sin(i * 2.1 + x) * 0.12);
+        const px = x + Math.cos(ang) * rr;
+        const py = y + Math.sin(ang) * rr * 0.6;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      const grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+      grad.addColorStop(0, 'rgba(255,236,120,0.95)');
+      grad.addColorStop(0.45, 'rgba(255,120,20,0.92)');
+      grad.addColorStop(0.85, 'rgba(170,30,0,0.9)');
+      grad.addColorStop(1, 'rgba(50,15,10,0.9)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(40,12,8,0.85)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * (0.35 + Math.sin(k * 2) * 0.12);
+      ctx.drawImage(glowSprite('#ff7a2f'), x - r * 1.2, y - r * 0.9, r * 2.4, r * 1.8);
+      ctx.restore();
+      if (!this.reducedEffects && this.dt > 0 && Math.random() < 0.08) this.particles.spawn(PK.Flame, x + rand(-r, r) * 0.6, y + rand(-r, r) * 0.3, { vy: -40, life: 0.5, size: 6, color: Math.random() < 0.5 ? '#ff7a2f' : '#ffd166' });
+    } else if (visual === 'crystal') {
+      // a crystal wall standing across the track; cracks show how much the stars have bitten off
+      const h = r * 1.5;
+      const cols = ['#bfeaff', '#7fcfff', '#a5b8ff'];
+      for (let i = -2; i <= 2; i++) {
+        const cx = x + i * r * 0.36;
+        const ch = h * (1 - Math.abs(i) * 0.18);
+        const w = r * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(cx - w, y + r * 0.2);
+        ctx.lineTo(cx - w * 0.8, y - ch * 0.75);
+        ctx.lineTo(cx, y - ch);
+        ctx.lineTo(cx + w * 0.8, y - ch * 0.75);
+        ctx.lineTo(cx + w, y + r * 0.2);
+        ctx.closePath();
+        const g2 = ctx.createLinearGradient(cx - w, 0, cx + w, 0);
+        g2.addColorStop(0, '#ffffff');
+        g2.addColorStop(0.35, cols[(i + 3) % 3]);
+        g2.addColorStop(1, '#3a5ab8');
+        ctx.fillStyle = g2;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(20,30,80,0.85)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      if (hpFrac < 0.75) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const cracks = hpFrac < 0.35 ? 3 : hpFrac < 0.55 ? 2 : 1;
+        for (let c = 0; c < cracks; c++) {
+          const cx = x + (c - 1) * r * 0.4;
+          ctx.moveTo(cx, y - h * 0.7);
+          ctx.lineTo(cx + 4, y - h * 0.45);
+          ctx.lineTo(cx - 3, y - h * 0.25);
+          ctx.lineTo(cx + 2, y);
+        }
+        ctx.stroke();
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * 0.3;
+      ctx.drawImage(glowSprite('#9fe0ff'), x - r * 1.3, y - h, r * 2.6, h * 1.4);
+      ctx.restore();
+    } else if (visual === 'honey' || visual === 'goo') {
       const goo = visual === 'goo';
       // glossy puddle (amber honey or green goo) with a darker rim and drips
       const k = this.time * 1.5 + x * 0.01;
@@ -2271,7 +2345,7 @@ export class Renderer {
   }
 
   pulse(x: number, y: number, radius: number, visual: string) {
-    const col = visual === 'frost' ? '#bff1ff' : visual === 'slam' ? '#e9d3b4' : visual === 'nova' ? '#ffe066' : visual === 'quake' ? '#ffb347' : '#b9f3ff';
+    const col = visual === 'frost' ? '#bff1ff' : visual === 'slam' ? '#e9d3b4' : visual === 'nova' ? '#ffe066' : visual === 'quake' ? '#ffb347' : visual === 'gravity' ? '#b48cff' : '#b9f3ff';
     const big = radius > 600;
     this.particles.spawn(PK.Ring, x, y, { life: big ? 0.8 : 0.35, size: 10, size2: Math.min(radius, big ? 1400 : radius), color: col });
     if (big) this.particles.spawn(PK.Ring, x, y, { life: 1.1, size: 10, size2: 1000, color: '#ffffff' });
@@ -2282,6 +2356,14 @@ export class Renderer {
         const a = Math.random() * TAU;
         const d = Math.random() * Math.min(radius, big ? 900 : radius);
         this.particles.spawn(PK.Snow, x + Math.cos(a) * d, y + Math.sin(a) * d, { vy: 15, life: 0.6 + Math.random() * 0.4, size: 2 + Math.random() * 2, color: '#ffffff' });
+      }
+    }
+    if (visual === 'gravity') {
+      // dust and sparks sucked into the middle
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * TAU;
+        const d = radius * (0.6 + Math.random() * 0.4);
+        this.particles.spawn(PK.Spark, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, { vx: -Math.cos(a) * d * 1.6, vy: -Math.sin(a) * d * 1.1, life: 0.5, size: 5, color: i % 2 ? '#b48cff' : '#5b3bd8' });
       }
     }
     if (visual === 'slam') {
