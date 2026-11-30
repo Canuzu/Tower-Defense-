@@ -48,6 +48,8 @@ export class Enemy implements Positioned {
   phase = Math.random() * Math.PI * 2;
   age = 0;
   speedMul = 1;
+  /** the extremely rare Wonder Star (a Lucky Star variant, see Game.announceWonder) */
+  wonder = false;
 
   constructor(
     public id: number,

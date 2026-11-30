@@ -2695,6 +2695,48 @@ html.reduce-fx .badge {
   border-radius: var(--r-md);
 }
 
+/* tapping the portrait opens the skill tree: a button with a small star tag */
+.u-portrait-btn {
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  overflow: visible;
+}
+.u-portrait-btn img {
+  clip-path: inset(0 round var(--r-md));
+}
+.u-portrait-btn:active {
+  transform: translateY(2px) scale(0.97);
+}
+.u-portrait-tag {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--c-ink);
+  background: linear-gradient(#ffe066, #ffb020);
+  box-shadow: 0 2px 0 rgba(9, 4, 28, 0.6);
+  animation: tag-bob 1.6s ease-in-out infinite;
+}
+.u-portrait-tag .ico {
+  width: 15px;
+  height: 15px;
+}
+@keyframes tag-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .u-portrait-tag {
+    animation: none;
+  }
+}
+
 /* role glow in the panel's top-left corner, behind the header */
 .upanel {
   isolation: isolate;

@@ -1384,4 +1384,12 @@ export const DE: Record<string, string> = {
   'Gold coins dance around it.': 'Goldmünzen tanzen um ihn herum.',
   'A shimmering aurora behind it.': 'Ein schimmerndes Polarlicht hinter ihm.',
   'A tiny galaxy spins behind it.': 'Eine winzige Galaxie dreht sich hinter ihm.',
+  'A Wonder Star is coming!': 'Ein Wunderstern naht!',
+  'Extremely rare: it shows up next round. Shatter it for a free look!': 'Extrem selten: Er kommt in der nächsten Runde. Zerstöre ihn für ein Gratis-Item!',
+  'The Wonder Star got away…': 'Der Wunderstern ist entkommen …',
+  'New look: {name}! Wear it in Star Loot.': 'Neues Item: {name}! Anziehen in der Sternenbeute.',
+  'You own every look already: +{n} star shards!': 'Du hast schon alle Items: +{n} Sternensplitter!',
+  'Wonder Star shattered!': 'Wunderstern zerstört!',
+  '🌈 The Wonder Star is here! Shatter it for a free look!': '🌈 Der Wunderstern ist da! Zerstöre ihn für ein Gratis-Item!',
+  'Skill tree': 'Skillbaum',
 };

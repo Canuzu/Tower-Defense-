@@ -103,6 +103,24 @@ export function grantCosmetic(s: CosmeticsState, id: string): boolean {
   return true;
 }
 
+/** shards the Wonder Star gives instead when every look is owned already */
+export const WONDER_SHARDS = 300;
+
+/**
+ * The Wonder Star's free look: a random one not owned yet (event exclusives included), granted at
+ * once. Null when everything is owned (then it adds WONDER_SHARDS instead).
+ */
+export function grantWonderLook(s: CosmeticsState, rnd: () => number = Math.random): CosmeticDef | null {
+  const left = COSMETICS.filter((c) => !s.owned.includes(c.id));
+  if (!left.length) {
+    s.shards += WONDER_SHARDS;
+    return null;
+  }
+  const c = left[Math.floor(rnd() * left.length) % left.length];
+  s.owned.push(c.id);
+  return c;
+}
+
 /** Puts `id` on bandit type `tower` (or takes the slot off with id null). Only owned looks. */
 export function equipCosmetic(s: CosmeticsState, tower: TowerId, slot: CosmeticSlot, id: string | null): boolean {
   if (id && (!s.owned.includes(id) || COSMETIC_BY_ID[id]?.slot !== slot)) return false;

@@ -763,7 +763,7 @@ export class Renderer {
     ctx.setTransform(res, 0, 0, res, tx, ty);
 
     // boss bars
-    for (const e of g.enemies) if (e.def.boss && e.alive) this.drawBossBar(ctx, e);
+    for (const e of g.enemies) if ((e.def.boss || e.wonder) && e.alive) this.drawBossBar(ctx, e);
 
     // screen-space overlays
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

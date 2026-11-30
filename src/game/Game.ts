@@ -41,7 +41,16 @@ export interface GameEvents extends Record<string, unknown> {
   duoUnlocked: DuoPair;
   /** moving paths: the route switches (soon = announced at the end of the round before) */
   pathShift: { routes: number[]; soon: boolean };
+  /** a Wonder Star comes next round (announced at the end of the round before) */
+  wonderWarn: void;
+  /** the Wonder Star was shattered (the app hands out its free look) */
+  wonderPopped: { x: number; y: number };
+  /** the Wonder Star got away */
+  wonderLost: void;
 }
+
+/** Chance per round that the next one brings a Wonder Star (about once in 1000 rounds). */
+export const WONDER_CHANCE = 1 / 1000;
 
 export interface ChallengeDef {
   id: string;
@@ -121,6 +130,8 @@ export interface SaveState {
   freeplay: boolean;
   /** old saves (the Frenzy meter is gone) */
   frenzyMeter?: number;
+  /** a Wonder Star was announced for the round this save resumes at */
+  wonderNext?: boolean;
   towers: SavedTower[];
   stats: GameStats;
   savedAt: number;
@@ -151,6 +162,8 @@ interface SpawnItem {
   camo: boolean;
   regrow: boolean;
   fortified: boolean;
+  /** the extremely rare Wonder Star (a prismatic Lucky Star worth a free look) */
+  wonder?: boolean;
 }
 
 interface HitInfo {
@@ -219,6 +232,8 @@ export class Game {
   /** the round currently being played, or the next round to start when idle */
   round: number;
   roundActive = false;
+  /** the next round brings a Wonder Star (rolled at every round end, see WONDER_CHANCE) */
+  wonderNext = false;
   roundTime = 0;
   /** living map event of this round: `t` counts from the announcement (effect from EVENT_DELAY) */
   mapEvent: { def: MapEventDef; t: number; active: boolean } | null = null;
@@ -811,6 +826,10 @@ export class Game {
       const dur = Math.max(4, roundDuration(def));
       this.spawnQueue.push({ t: dur * rand(0.25, 0.75), type: 'golden', camo: false, regrow: false, fortified: false });
     }
+    if (this.wonderNext) {
+      this.wonderNext = false;
+      this.spawnQueue.push({ t: Math.max(2, roundDuration(def) * 0.35), type: 'golden', camo: false, regrow: false, fortified: false, wonder: true });
+    }
     const boss = this.config.challenge?.finalBoss;
     if (boss && this.round === this.lastRound) {
       this.spawnQueue.push({ t: Math.max(3, roundDuration(def) * 0.6), type: boss, camo: false, regrow: false, fortified: false });
@@ -957,6 +976,8 @@ export class Game {
     this.fx.sound('roundEnd');
     // advance first: roundEnd listeners save the game, and a save must resume at the *next* round
     this.round++;
+    // extremely rare: the next round brings a Wonder Star (announced now, before the save)
+    if (!this.sandbox && this.round >= 3 && !this.wonderNext && Math.random() < WONDER_CHANCE) this.announceWonder();
     this.events.emit('roundEnd', { round: n, bonus });
     if (this.shiftsAfter(n)) this.events.emit('pathShift', { routes: this.routesFor(), soon: true });
     if (n >= this.lastRound && !this.won && !this.sandbox) {
@@ -1000,7 +1021,7 @@ export class Game {
       this.roundTime += dt;
       while (this.spawnQueue.length && this.spawnQueue[0].t <= this.roundTime) {
         const s = this.spawnQueue.shift()!;
-        this.spawn(s.type, { camo: s.camo, regrow: s.regrow, fortified: s.fortified });
+        this.spawn(s.type, { camo: s.camo, regrow: s.regrow, fortified: s.fortified, wonder: s.wonder });
       }
       this.updateIncome();
     } else if (this.autoStartTimer >= 0) {
@@ -1061,7 +1082,13 @@ export class Game {
   // Enemies
   // ------------------------------------------------------------------------------------------
 
-  spawn(type: GloopId, opts: { camo?: boolean; regrow?: boolean; fortified?: boolean; pathIndex?: number; dist?: number } = {}): Enemy {
+  /** The next round brings a Wonder Star (also the dev hook / tests). */
+  announceWonder() {
+    this.wonderNext = true;
+    this.events.emit('wonderWarn', undefined);
+  }
+
+  spawn(type: GloopId, opts: { camo?: boolean; regrow?: boolean; fortified?: boolean; pathIndex?: number; dist?: number; wonder?: boolean } = {}): Enemy {
     const routes = this.routesFor();
     const pi = opts.pathIndex ?? routes[this.spawnCounter++ % routes.length];
     const def = GLOOPS[type];
@@ -1074,7 +1101,14 @@ export class Game {
       lane: def.boss ? 0 : rand(-laneMax, laneMax) * LANE_SPREAD,
     });
     e.speedMul = speedMul(this.round) * (this.config.challenge?.mods?.speed ?? 1);
-    if (type === 'golden') {
+    if (type === 'golden' && opts.wonder) {
+      // tougher and a little slower than a Lucky Star: a real chance, never a free gift
+      e.wonder = true;
+      e.maxHp = e.hp = (6 + this.round * 0.9) * 10;
+      e.speedMul *= 0.75;
+      e.radius = e.def.radius * 1.35;
+      this.events.emit('hint', '🌈 The Wonder Star is here! Shatter it for a free look!');
+    } else if (type === 'golden') {
       e.maxHp = e.hp = 6 + this.round * 0.9;
       this.events.emit('hint', '✨ A Lucky Star appeared! Shatter it before it escapes for bonus cash!');
     }
@@ -1221,6 +1255,7 @@ export class Game {
     e.alive = false;
     if (e.type === 'golden') {
       this.fx.text(e.x - 60, e.y, 'It got away!', '#ffe066', 18);
+      if (e.wonder) this.events.emit('wonderLost', undefined);
       return;
     }
     let lives = Math.ceil(e.hp);
@@ -1281,6 +1316,10 @@ export class Game {
       this.fx.sound('levelup', 0.7);
       this.fx.shake(4);
       this.dropShards(e.x, e.y, GOLDEN_SHARDS);
+      if (e.wonder) {
+        this.fx.shake(10);
+        this.events.emit('wonderPopped', { x: e.x, y: e.y });
+      }
     }
     if (e.def.boss) {
       this.stats.bossesPopped++;
@@ -2727,6 +2766,7 @@ export class Game {
       cash: this.cash,
       lives: this.lives,
       freeplay: this.freeplay,
+      wonderNext: this.wonderNext || undefined,
       stats: { ...this.stats },
       savedAt: Date.now(),
       perks: this.config.perks,
@@ -2754,6 +2794,7 @@ export class Game {
     g.cash = s.cash;
     g.lives = s.lives;
     g.freeplay = s.freeplay;
+    g.wonderNext = !!s.wonderNext;
     g.won = s.round > g.lastRound;
     g.stats = { ...g.stats, ...s.stats };
     for (const st of s.towers) {

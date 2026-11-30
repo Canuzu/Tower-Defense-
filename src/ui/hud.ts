@@ -108,6 +108,8 @@ export interface HudHost {
    */
   isNew?(kind: 'tower' | 'hero', id: string): boolean;
   markSeen?(kind: 'tower' | 'hero', id: string): void;
+  /** opens the bandit menu (skill tree) of this raccoon over the paused game; `done` runs when it closes */
+  openBandits?(sel: { towerId?: TowerId; heroId?: HeroId }, done: () => void): void;
 }
 
 interface Placing {
@@ -580,6 +582,12 @@ export class Hud {
           haptic('medium');
         } else if (phase === 'start') haptic('heavy');
       }),
+      g.events.on('wonderWarn', () => {
+        this.stage.show({ kind: 'unlock', text: tr('A Wonder Star is coming!').toUpperCase(), sub: tr('Extremely rare: it shows up next round. Shatter it for a free look!'), color: 'gold', icon: uiIcon('star', '🌈') });
+        haptic('heavy');
+        audio.play('levelup', 0.6);
+      }),
+      g.events.on('wonderLost', () => this.tips.show({ text: tr('The Wonder Star got away…'), ms: 3200 })),
       g.events.on('pathShift', ({ soon }) => {
         if (soon) this.tips.show({ text: tr('The route switches! Next round the stars take the glowing path.'), ms: 4200, icon: 'fast' });
         else {
@@ -1129,7 +1137,7 @@ export class Hud {
       h(
         'div',
         { class: 'uhead' },
-        h('div', { class: 'u-portrait' }, img(look)),
+        this.portraitBtn(t, look),
         h('div', { class: 'u-title' }, h('div', { class: 'name t-outline' }, tr(t.name)), meta, statsLine),
         closeBtn(() => {
           audio.play('close');
@@ -1968,6 +1976,30 @@ export class Hud {
     }
     const m: StageMsg = boss ? { kind: 'boss', text, sub, color: 'red' } : { kind: small ? 'action' : 'unlock', text, sub, color: small ? 'purple' : 'gold' };
     this.stage.show(m);
+  }
+
+  /** The Wonder Star was shattered: shows the free look it gave (or the shards when all are owned). */
+  wonderReward(lookName: string | null) {
+    const sub = lookName ? tr('New look: {name}! Wear it in Star Loot.', { name: lookName }) : tr('You own every look already: +{n} star shards!', { n: 300 });
+    this.stage.show({ kind: 'unlock', text: tr('Wonder Star shattered!').toUpperCase(), sub, color: 'gold', icon: uiIcon('star', '🌈') });
+    haptic('heavy');
+    audio.play('unlock');
+  }
+
+  /** Upgrade panel portrait: tapping it opens this raccoon's skill tree (the game pauses meanwhile). */
+  private portraitBtn(t: Tower, look: string): HTMLElement {
+    const open = this.host.openBandits;
+    if (!open) return h('div', { class: 'u-portrait' }, img(look));
+    const b = h('button', { type: 'button', class: 'u-portrait u-portrait-btn', title: tr('Skill tree'), 'aria-label': tr('Skill tree') }, img(look), h('span', { class: 'u-portrait-tag' }, uiIcon('xp', '⭐')));
+    b.addEventListener('click', () => {
+      haptic('light');
+      open(t.hero ? { heroId: t.hero.id } : { towerId: t.def!.id }, () => {
+        // tiers unlocked in there can be bought right away
+        this.panelKey = '';
+        this.lastCash = -1;
+      });
+    });
+    return b;
   }
 
   /** Templates of App's achievement toast ("Achievement unlocked: {name} (+{xp} XP)"). */

@@ -422,6 +422,21 @@ export function drawStar(ctx: CanvasRenderingContext2D, e: Enemy, spr: LoadedSpr
     ctx.stroke();
     ctx.setLineDash(NO_DASH);
   }
+  if (e.wonder) {
+    // the Wonder Star: a halo cycling through every colour with rainbow sparks circling it
+    ctx.globalCompositeOperation = 'lighter';
+    const hue = (time * 120) % 360;
+    ctx.globalAlpha = 0.6 + Math.sin(time * 6) * 0.15;
+    ctx.drawImage(softGlow(WONDER_HUES[Math.floor(hue / 30) % 12]), x - r * 3, y - r * 3, r * 6, r * 6);
+    for (let i = 0; i < 6; i++) {
+      const a = time * 2.4 + (i * Math.PI * 2) / 6;
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = WONDER_HUES[(Math.floor(hue / 30) + i * 2) % 12];
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * bodyR * 1.35, y + Math.sin(a) * bodyR * 1.35, Math.max(2, r * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   if (e.type === 'golden') {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.4 + Math.sin(time * 9) * 0.15;
@@ -431,6 +446,17 @@ export function drawStar(ctx: CanvasRenderingContext2D, e: Enemy, spr: LoadedSpr
   }
   void glowSprite;
 }
+
+/** 12 hex colours around the colour wheel (glow sprites are cached per hex colour) */
+const WONDER_HUES = Array.from({ length: 12 }, (_, i) => {
+  const h = i * 30;
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const v = 0.6 - 0.4 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+});
 
 /** Where the visual centre of the star is drawn (for effects that attach to it). */
 export function starCenterY(e: Enemy): number {

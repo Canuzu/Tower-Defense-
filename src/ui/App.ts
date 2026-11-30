@@ -26,7 +26,7 @@ import { TOWERS_BY_ROLE, roleGroups, roleCls, roleIcon, roleChip, roleName, towe
 import { newlyUnlocked, bondCount, type AchievementDef } from '../game/achievements';
 import { dailyFor, todayKey } from '../game/daily';
 import { SYNERGIES } from '../game/synergy';
-import { WIN_SHARDS, COSMETICS } from '../game/cosmetics';
+import { WIN_SHARDS, COSMETICS, grantWonderLook } from '../game/cosmetics';
 import { lootPage } from './loot';
 import { modesPage } from './modes';
 import { eventPage, timeLeftLabel } from './events';
@@ -1141,6 +1141,11 @@ export class App {
     g.events.on('roundStart', () => {
       if (!g.sandbox && g.roundSnapshot && !g.config.challenge) saveGame(g.roundSnapshot);
     });
+    g.events.on('wonderPopped', () => {
+      const look = grantWonderLook(this.profile.cosmetics);
+      saveProfile(this.profile);
+      this.hud?.wonderReward(look ? t(look.name) : null);
+    });
     g.fx = makePresentation(this.renderer);
     g.autoStart = this.profile.settings.autoStart;
     this.scene = 'game';
@@ -1191,6 +1196,16 @@ export class App {
             audio.play('unlock');
             return true;
           },
+        },
+        openBandits: (sel, done) => {
+          // the round pauses while the skill tree is open (HUD modal); unlocking raises the live limits
+          this.openBandits({
+            ...sel,
+            back: () => {
+              this.hud?.closeModal();
+              done();
+            },
+          });
         },
         firstBoss: (type) => {
           if (this.profile.seenBosses.includes(type)) return false;
