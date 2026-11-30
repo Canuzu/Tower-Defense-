@@ -4,4 +4,7 @@
     <string name="title_activity_main">Star Bandits</string>
     <string name="package_name">com.gloopguardians.game</string>
     <string name="custom_url_scheme">com.gloopguardians.game</string>
+    <!-- Google Play Games project id (Play Console > Play Games Services > Configuration).
+         Empty = Play Games stays off. See docs/GAME-SERVICES.md -->
+    <string name="game_services_project_id" translatable="false"></string>
 </resources>

@@ -7441,3 +7441,14 @@ html.reduce-motion .undo-bar * {
 .event-btn:active {
   transform: translateY(2px);
 }
+
+/* Game Center / Play Games buttons in the settings */
+.settings-list .setting.services {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.services-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

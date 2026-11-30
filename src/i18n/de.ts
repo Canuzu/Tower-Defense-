@@ -1365,4 +1365,18 @@ export const DE: Record<string, string> = {
   'Shots crackle with lightning.': 'Schüsse knistern vor Blitzen.',
   'Crystal Trail': 'Kristallspur',
   'Shots leave sparkling star crystals.': 'Schüsse hinterlassen funkelnde Sternkristalle.',
+  // Paket 5: achievements
+  'Valley Guardians': 'Hüter des Tals',
+  'Finish the first campaign chapter.': 'Schließe das erste Kapitel der Kampagne ab.',
+  'Emperor Toppler': 'Kaiserstürzer',
+  'Defeat the Star Emperor at the end of the campaign.': 'Besiege den Sternenkaiser am Ende der Kampagne.',
+  'Starry Sky': 'Sternenhimmel',
+  'Earn all 72 campaign stars.': 'Sammle alle 72 Sterne der Kampagne.',
+  'Boss Breaker': 'Bossbrecher',
+  'Survive the Boss Onslaught.': 'Überstehe den Boss-Ansturm.',
+  'Puzzle Master': 'Rätselmeister',
+  'Complete all six challenges.': 'Schaffe alle sechs Herausforderungen.',
+  'Event Star': 'Event-Star',
+  'Earn an exclusive look in a weekly event.': 'Verdiene einen exklusiven Look in einem Wochen-Event.',
+  Leaderboards: 'Bestenlisten',
 };

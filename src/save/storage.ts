@@ -75,6 +75,8 @@ export interface Profile {
   bestRounds: Record<string, Partial<Record<Difficulty, number>>>;
   /** star loot: shards, bought looks and what each bandit type wears */
   cosmetics: CosmeticsState;
+  /** last save (ms): the cloud merge takes spendable things from the newer copy */
+  updatedAt?: number;
 }
 
 const KEY = 'gloop-guardians/profile/v1';
@@ -160,8 +162,16 @@ export function loadProfile(): Profile {
   };
 }
 
+let saveHook: ((p: Profile) => void) | null = null;
+/** Runs after every profile save (the cloud upload, see save/cloud.ts). */
+export function onProfileSaved(fn: ((p: Profile) => void) | null) {
+  saveHook = fn;
+}
+
 export function saveProfile(p: Profile) {
+  p.updatedAt = Date.now();
   write(KEY, p);
+  saveHook?.(p);
 }
 
 export function loadGame(mapId: string, diff: Difficulty): SaveState | null {

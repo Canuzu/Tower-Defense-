@@ -1,4 +1,5 @@
 import './screens.css';
+import { Capacitor } from '@capacitor/core';
 import { addTowerXp, limitsFor, nextUnlockCost, roundXp, unlockNext, xpOf } from '../game/progression';
 import type { Tower } from '../game/Tower';
 import type { TowerId } from '../game/towerTypes';
@@ -17,7 +18,7 @@ import { h, clear } from './dom';
 import { setHaptics, haptic } from './haptics';
 import { playIntro } from './intro';
 import { MAP_EVENTS } from '../game/mapEvents';
-import { loadProfile, saveProfile, loadGame, saveGame, clearGame, latestSave, levelFromXp, wisdomPoints, isNew, markSeen, xpForLevel, type Profile, type SeenKind } from '../save/storage';
+import { defaultProfile, onProfileSaved, loadProfile, saveProfile, loadGame, saveGame, clearGame, latestSave, levelFromXp, wisdomPoints, isNew, markSeen, xpForLevel, type Profile, type SeenKind } from '../save/storage';
 import { PERKS } from '../game/perks';
 import { perksPage, achievementsPage, dailyPage, achievementIcon } from './meta';
 import { banditsPage, banditXpStrip, unlockableTypes, type BanditsOpts } from './bandits';
@@ -29,6 +30,8 @@ import { WIN_SHARDS, COSMETICS } from '../game/cosmetics';
 import { lootPage } from './loot';
 import { modesPage } from './modes';
 import { eventPage, timeLeftLabel } from './events';
+import { initGameServices, reportAchievement, reportAllAchievements, reportScore, servicesSupported, showAchievements, showLeaderboards } from '../platform/gameServices';
+import { pushProfile, syncFromCloud } from '../save/cloud';
 import { claimable, currentEventState, eventChallenge, eventFor, msLeft, type EventCounters } from '../game/events';
 import { campaignPage, pendingIntro, storyScene } from './campaign';
 import { LEVEL_BY_ID, LEVELS, MAX_STARS, SHARDS_PER_STAR, chapterDone, chapterOf, levelChallenge, levelReward, starsFor, totalStars, type CampaignLevel, type StoryLine } from '../game/campaign';
@@ -168,6 +171,35 @@ export class App {
     if (!this.profile.introSeen || new URLSearchParams(location.search).has('intro')) this.playIntro();
     prepareMapThumbs(MAPS);
     requestAnimationFrame(this.frame);
+    void this.connectServices();
+  }
+
+  /**
+   * Game Center / Play Games (native only): sign in, merge the cloud save into this profile, then
+   * send achievements and records. Every profile save afterwards is uploaded (debounced).
+   */
+  private async connectServices() {
+    if (!servicesSupported()) return;
+    onProfileSaved((p) => pushProfile(p));
+    await initGameServices();
+    const merged = await syncFromCloud(this.profile, defaultProfile);
+    if (merged) {
+      Object.assign(this.profile, merged);
+      this.renderer.outfits = this.profile.cosmetics.outfits;
+      saveProfile(this.profile);
+      this.refreshMenu();
+    }
+    reportAllAchievements(this.profile.achievements);
+    this.reportScores();
+  }
+
+  /** Leaderboard records (only sent when they beat what this start already sent). */
+  private reportScores() {
+    const p = this.profile;
+    reportScore('campaign_stars', totalStars(p.campaign));
+    reportScore('boss_rush', p.bossRushBest);
+    reportScore('best_round', p.stats.bestRound);
+    reportScore('stars_shattered', p.stats.pops);
   }
 
   get level() {
@@ -215,6 +247,8 @@ export class App {
     if (this.game && this.hud && !this.game.over && !this.hud.isModalOpen) this.hud.openPause();
     if (this.game) this.trackStats(this.game);
     saveProfile(this.profile);
+    pushProfile(this.profile, true);
+    this.reportScores();
   }
 
   private applySettings() {
@@ -1041,6 +1075,7 @@ export class App {
     let xp = 0;
     for (const a of fresh) {
       this.profile.achievements[a.id] = Date.now();
+      reportAchievement(a.id);
       this.addXp(a.xp, announce);
       xp += a.xp;
       if (g) this.achThisGame.push(a);
@@ -1287,6 +1322,7 @@ export class App {
     if (g.stats.leaked === 0) p.stats.flawless = (p.stats.flawless ?? 0) + 1;
     this.claimAchievements(g, false);
     saveProfile(p);
+    this.reportScores();
     // daily runs are never saved; don't wipe the player's normal game on the same map/difficulty
     if (!g.config.challenge) clearGame(g.map.id, g.config.difficulty);
     // the final blow first: slow motion on the last shattered star, then the result screen
@@ -1406,6 +1442,7 @@ export class App {
     if (g.config.challenge?.bossRush) p.bossRushBest = Math.max(p.bossRushBest, g.round - 1);
     this.bankShards(g);
     saveProfile(p);
+    this.reportScores();
     if (!g.config.challenge) clearGame(g.map.id, g.config.difficulty);
     const hud = this.hud!;
     setTimeout(() => {
@@ -1731,6 +1768,19 @@ export class App {
           sw(uiIcon('fast', '⏩'), t('Auto-start rounds by default'), s.autoStart, (x) => (s.autoStart = x)),
           sw(uiIcon('chart', '📈'), t('Show FPS'), s.showFps, (x) => (s.showFps = x)),
           h('div', { class: 'setting full' }, label(uiIcon('globe', '🌐'), t('Language')), seg),
+          servicesSupported()
+            ? h(
+                'div',
+                { class: 'setting full services' },
+                label(uiIcon('trophy', '🏆'), Capacitor.getPlatform() === 'ios' ? 'Game Center' : 'Google Play Games'),
+                h(
+                  'div',
+                  { class: 'services-btns' },
+                  btn(t('Achievements'), 'blue', this.tap(() => void showAchievements()), { size: 'small' }),
+                  btn(t('Leaderboards'), 'blue', this.tap(() => void showLeaderboards()), { size: 'small' }),
+                ),
+              )
+            : null,
           this.scene === 'menu'
             ? btn(
                 t('Watch the intro'),
