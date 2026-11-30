@@ -28,6 +28,8 @@ import { SYNERGIES } from '../game/synergy';
 import { WIN_SHARDS, COSMETICS } from '../game/cosmetics';
 import { lootPage } from './loot';
 import { modesPage } from './modes';
+import { campaignPage, pendingIntro, storyScene } from './campaign';
+import { LEVEL_BY_ID, LEVELS, MAX_STARS, SHARDS_PER_STAR, chapterDone, chapterOf, levelChallenge, levelReward, starsFor, totalStars, type CampaignLevel, type StoryLine } from '../game/campaign';
 import { BOSS_RUSH, BOSS_RUSH_SHARDS, BOSS_RUSH_XP, CHALLENGE_BY_ID, type FixedChallenge } from '../game/modes';
 import { t, setLang, type LangSetting } from '../i18n';
 import { softHyphens } from '../i18n/hyphen';
@@ -107,6 +109,8 @@ export class App {
   /** star shards banked this game (pops, bosses, the win bonus) */
   private shardsThisGame = 0;
   private victoryShown = new WeakSet<Game>();
+  /** the campaign level just won: stars now and before (for the result screen) */
+  private campaignResult: { level: CampaignLevel; stars: number; before: number } | null = null;
   /** pops of each tower at the previous round end (for per-round bandit XP) */
   private popsAtRound = new WeakMap<Tower, number>();
   /** bandit XP earned per raccoon type in the current game (shown on the result screens) */
@@ -352,7 +356,9 @@ export class App {
       }
     }
     const play = btn(t('PLAY'), 'green', () => this.showMaps(), { size: 'big', cls: 'cta-play glint', icon: uiIcon('play', '▶') });
-    cta.append(h('div', { style: 'position:relative;display:flex' }, h('div', { class: 'cta-halo' }), play));
+    const stars = totalStars(this.profile.campaign);
+    const camp = btn(t('Campaign'), 'gold', this.tap(() => this.openCampaign()), { cls: 'cta-camp', icon: uiIcon('globe', '🗺️'), sub: `★ ${stars} / ${MAX_STARS}` });
+    cta.append(camp, h('div', { style: 'position:relative;display:flex' }, h('div', { class: 'cta-halo' }), play));
     stagger([...cta.children] as HTMLElement[], 'anim-rise', 3);
     this.menuTop = this.buildMenuTop(true);
     this.menuDock = this.buildMenuDock(true);
@@ -791,9 +797,11 @@ export class App {
   startGame(mapId: string, diff: Difficulty, heroId: HeroId | null, challenge?: ChallengeDef, mirror = false) {
     if (!challenge) clearGame(mapId, diff);
     // daily challenges are the same for everyone, so permanent perks are switched off there
-    const perks = diff === 'sandbox' || challenge ? [] : [...this.profile.perks];
+    // (campaign levels are the player's own journey: perks and upgrade unlocks apply there)
+    const fixed = !!challenge && !challenge.campaign;
+    const perks = diff === 'sandbox' || fixed ? [] : [...this.profile.perks];
     // bandit progression: only unlocked upgrade tiers can be bought (everything is open in sandbox, dev mode and dailies)
-    const upgradeLimits = limitsFor(this.profile, this.devUnlock || diff === 'sandbox' || !!challenge);
+    const upgradeLimits = limitsFor(this.profile, this.devUnlock || diff === 'sandbox' || fixed);
     const g = new Game({ mapId, difficulty: diff, heroId: challenge?.noHero ? null : heroId, perks, challenge, upgradeLimits, mirror });
     this.enterGame(g);
   }
@@ -873,6 +881,38 @@ export class App {
         },
       }),
     );
+  }
+
+  /** Campaign world map; the chapter intro of the next level plays the first time. */
+  openCampaign() {
+    const host = this.modalHost();
+    this.openPage((close) =>
+      campaignPage({
+        profile: this.profile,
+        close,
+        play: (lv) => {
+          audio.play('click');
+          host.close();
+          this.startCampaign(lv);
+        },
+        story: (lines, key, then) => this.playStory(lines, key, then),
+      }),
+    );
+    const ch = pendingIntro(this.profile);
+    if (ch) this.playStory(ch.intro, ch.id + ':intro', () => {});
+  }
+
+  /** A story scene on top of everything; `key` marks it seen. */
+  private playStory(lines: StoryLine[], key: string, then: () => void) {
+    if (!this.profile.story.includes(key)) {
+      this.profile.story.push(key);
+      saveProfile(this.profile);
+    }
+    storyScene(this.root, lines, then);
+  }
+
+  startCampaign(lv: CampaignLevel) {
+    this.startGame(lv.mapId, lv.difficulty, this.profile.heroId, levelChallenge(lv));
   }
 
   private openLoot() {
@@ -1144,7 +1184,20 @@ export class App {
       const key = todayKey();
       const ch = g.config.challenge;
       const fixed = CHALLENGE_BY_ID[ch.id];
-      if (!p.dailyDone[key] && ch.id === 'daily-' + key) {
+      const lv = ch.campaign ? LEVEL_BY_ID[ch.id.replace(/^camp-/, '')] : undefined;
+      if (lv) {
+        const before = p.campaign[lv.id] ?? 0;
+        const stars = starsFor(g.lives, g.startLives);
+        this.campaignResult = { level: lv, stars, before };
+        if (!before) {
+          const rw = levelReward(lv);
+          this.addXp(rw.xp, false);
+          modeShards += rw.shards;
+          first = true;
+        }
+        modeShards += Math.max(0, stars - before) * SHARDS_PER_STAR;
+        p.campaign[lv.id] = Math.max(before, stars);
+      } else if (!p.dailyDone[key] && ch.id === 'daily-' + key) {
         p.dailyDone[key] = true;
         p.stats.dailies = (p.stats.dailies ?? 0) + 1;
         this.addXp(500, false);
@@ -1164,6 +1217,7 @@ export class App {
     }
     // star loot for the win: more on harder difficulties, double for a new medal or the daily
     this.bankShards(g, Math.round(WIN_SHARDS * g.diff.xpMul * (first ? 2 : 1)) + modeShards);
+    if (!g.config.challenge?.campaign) this.campaignResult = null;
     p.stats.wins++;
     if (g.stats.leaked === 0) p.stats.flawless = (p.stats.flawless ?? 0) + 1;
     this.claimAchievements(g, false);
@@ -1182,22 +1236,70 @@ export class App {
   private showVictory(g: Game, first: boolean) {
     const hud = this.hud!;
     const d = g.config.difficulty;
-    const medal = !g.config.challenge && MEDAL[d] ? uiIcon(MEDAL[d], MEDAL_EMOJI[d], 'medal-pop') : null;
+    const ch = g.config.challenge;
+    const camp = ch?.campaign ? this.campaignResult : null;
+    const medal = !ch && MEDAL[d] ? uiIcon(MEDAL[d], MEDAL_EMOJI[d], 'medal-pop') : null;
+    const fixed = ch ? CHALLENGE_BY_ID[ch.id] : undefined;
+    const firstXp = camp ? levelReward(camp.level).xp : ch?.bossRush ? BOSS_RUSH_XP : fixed ? fixed.xp : 500;
+    const title = !ch
+      ? t('{map} on {diff}', { map: t(g.map.name), diff: t(g.diff.name) })
+      : ch.id.startsWith('daily-')
+        ? t('Daily challenge complete!')
+        : t('{name} complete!', { name: t(ch.name) });
+    const stars = camp
+      ? h(
+          'div',
+          { class: 'result-stars' },
+          ...[0, 1, 2].map((i) => {
+            const on = i < camp.stars;
+            const el = uiIcon('star', '★', on ? 'on' : 'off');
+            if (on) el.style.setProperty('--d', `${0.55 + i * 0.28}s`);
+            return el;
+          }),
+        )
+      : null;
     const msg = h(
       'p',
       { class: 'result-msg' },
-      g.config.challenge ? t('Daily challenge complete!') : t('{map} on {diff}', { map: t(g.map.name), diff: t(g.diff.name) }),
+      title,
       first ? h('br') : null,
-      first ? chip(g.config.challenge ? uiIcon('calendar', '📅') : this.medalIcon(d), g.config.challenge ? '+500 XP' : t('New medal!'), 'gold anim-pop') : null,
+      first ? chip(ch ? uiIcon(camp ? 'globe' : ch.id.startsWith('daily-') ? 'calendar' : 'crown', '⭐') : this.medalIcon(d), ch ? `+${firstXp} XP` : t('New medal!'), 'gold anim-pop') : null,
     );
-    const hero = h('div', { class: 'result-hero' }, h('div', { class: 'result-art' }, h('div', { class: 'rays' }), uiIcon('trophy', '🏆'), medal), msg, this.resultAchievements());
+    const hero = h('div', { class: 'result-hero' }, h('div', { class: 'result-art' }, h('div', { class: 'rays' }), uiIcon('trophy', '🏆'), medal), stars, msg, this.resultAchievements());
     let m: HTMLElement;
     const reopen = () => hud.openModal(m, true, { locked: true });
     const strip = this.banditStrip(reopen);
-    m = modal(
-      { title: t('VICTORY!'), color: 'gold', size: 'wide', cls: 'win' },
-      [h('div', { class: 'result' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, true), this.xpReward(reopen), this.shardReward(), strip))],
-      [
+    let foot: (HTMLElement | null)[];
+    if (camp) {
+      const chap = chapterOf(camp.level.id);
+      const i = LEVELS.indexOf(camp.level);
+      const next = LEVELS[i + 1] ?? null;
+      // a finished chapter tells its ending first (once)
+      const outro = (then: () => void) => {
+        const key = chap.id + ':outro';
+        if (chapterDone(this.profile.campaign, chap) && !this.profile.story.includes(key)) this.playStory(chap.outro, key, then);
+        else then();
+      };
+      foot = [
+        next
+          ? btn(
+              t('Next level'),
+              'green',
+              this.tap(() => outro(() => {
+                const nch = chapterOf(next.id);
+                const go = () => this.startCampaign(next);
+                const key = nch.id + ':intro';
+                if (nch !== chap && !this.profile.story.includes(key)) this.playStory(nch.intro, key, go);
+                else go();
+              })),
+              { icon: uiIcon('play', '▶'), cls: 'glint' },
+            )
+          : null,
+        btn(t('World map'), 'gold', this.tap(() => outro(() => { this.showMenu(); this.openCampaign(); })), { icon: uiIcon('globe', '🗺️') }),
+        btn(t('Home'), 'dark', this.tap(() => outro(() => this.showMenu())), { icon: uiIcon('home', '🏠') }),
+      ];
+    } else
+      foot = [
         btn(
           t('Freeplay'),
           'gold',
@@ -1218,7 +1320,11 @@ export class App {
           { icon: uiIcon('play', '▶') },
         ),
         btn(t('Home'), 'dark', this.tap(() => this.showMenu()), { icon: uiIcon('home', '🏠') }),
-      ],
+      ];
+    m = modal(
+      { title: t('VICTORY!'), color: 'gold', size: 'wide', cls: 'win' + (camp ? ' camp-win' : '') },
+      [h('div', { class: 'result' }, hero, h('div', { class: 'result-side' }, this.resultStats(g, true), this.xpReward(reopen), this.shardReward(), strip))],
+      foot,
     );
     settleMasks(m);
     const wrap = hud.openModal(m, true, { locked: true });
@@ -1226,6 +1332,7 @@ export class App {
     this.renderer.confetti(800, 300, 120);
     // the medal pops in at 0.75 s
     if (medal) setTimeout(() => this.hud === hud && audio.play('medal'), 800);
+    if (camp) for (let i = 0; i < camp.stars; i++) setTimeout(() => this.hud === hud && audio.play('medal', 0.7, 1 + i * 0.12), 600 + i * 280);
   }
 
   private onDefeat(g: Game) {

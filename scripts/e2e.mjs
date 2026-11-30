@@ -315,6 +315,32 @@ await scenario('Modes: Boss Onslaught and a challenge start from the Modes page'
   check('the mirror challenge plays a flipped map', m.id === 'ch-mirror' && m.mirrored, JSON.stringify(m));
 });
 
+await scenario('Campaign: story, world map, a level won with stars, the next one opens', {}, async (page) => {
+  await page.goto(base);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await skipIntro(page);
+  await page.locator('.cta-camp').click();
+  await page.locator('.story').waitFor();
+  check('the chapter story plays the first time', (await page.locator('.story .st-text').innerText()).length > 10);
+  await page.locator('.story').click();
+  await page.locator('.st-skip').click();
+  await page.waitForTimeout(400);
+  check('the world map shows 6 islands and 24 levels', (await page.locator('.island').count()) === 6 && (await page.locator('.lv-node').count()) === 24);
+  check('only the first level is open', (await page.locator('.lv-node:not(.locked)').count()) === 1);
+  await page.locator('.lv-play').click();
+  await page.waitForFunction(() => window.__app?.game?.config.challenge?.campaign);
+  await page.evaluate(() => { const g = window.__app.game; g.round = g.lastRound; g.startRound(); for (const e of g.enemies) e.alive = false; g.spawnQueue = []; });
+  await page.waitForFunction(() => window.__app.game.won, null, { timeout: 15000 });
+  await page.locator('.camp-win').waitFor({ timeout: 8000 });
+  const c = await page.evaluate(() => window.__app.profile.campaign);
+  check('the level is won with 3 stars', c['c1-1'] === 3, JSON.stringify(c));
+  check('the result shows three stars', (await page.locator('.result-stars .ico.on').count()) === 3);
+  await page.locator('.camp-win .btn.green').click({ force: true });
+  await page.waitForFunction(() => window.__app?.game?.config.challenge?.id === 'camp-c1-2');
+  check('"Next level" starts level 2', true);
+});
+
 await browser.close();
 await server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

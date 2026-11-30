@@ -48,6 +48,10 @@ export interface Profile {
   modesDone: Record<string, boolean>;
   /** furthest Boss Onslaught round reached */
   bossRushBest: number;
+  /** campaign: stars (1-3) per won level id (see game/campaign.ts) */
+  campaign: Record<string, number>;
+  /** campaign story scenes already shown ('c1:intro', 'c1:outro', ...) */
+  story: string[];
   /** bandit progression (see game/progression.ts) */
   towerXp: ProgressState['towerXp'];
   towerXpTotal: ProgressState['towerXpTotal'];
@@ -87,6 +91,8 @@ export const defaultProfile = (): Profile => ({
   dailyDone: {},
   modesDone: {},
   bossRushBest: 0,
+  campaign: {},
+  story: [],
   towerXp: {},
   towerXpTotal: {},
   towerUnlocks: {},
@@ -132,6 +138,8 @@ export function loadProfile(): Profile {
     dailyDone: p.dailyDone ?? {},
     modesDone: p.modesDone ?? {},
     bossRushBest: p.bossRushBest ?? 0,
+    campaign: p.campaign ?? {},
+    story: p.story ?? [],
     towerXp: p.towerXp ?? {},
     towerXpTotal: p.towerXpTotal ?? {},
     towerUnlocks: p.towerUnlocks ?? {},

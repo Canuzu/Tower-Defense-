@@ -62,6 +62,12 @@ export interface ChallengeDef {
   maxTier?: number;
   /** Boss Onslaught: every round is a boss wave (see bossRushRound) */
   bossRush?: boolean;
+  /** the game starts at this round (campaign levels in the middle of the game) */
+  startRound?: number;
+  /** this boss joins the last round (campaign chapter finales) */
+  finalBoss?: GloopId;
+  /** a campaign level: the player's own perks and upgrade unlocks apply */
+  campaign?: boolean;
 }
 
 export interface GameConfig {
@@ -255,18 +261,22 @@ export class Game {
     this.paths = this.map.paths.map((p) => new Path(p));
     this.cash = this.diff.cash;
     this.lives = this.diff.lives;
-    this.round = this.diff.startRound;
+    this.round = config.challenge?.startRound ?? this.diff.startRound;
     this.maskW = Math.ceil(WORLD_W / PLACE_CELL);
     this.maskH = Math.ceil(WORLD_H / PLACE_CELL);
     this.placeMask = new Uint8Array(this.maskW * this.maskH);
     this.buildPlaceMask();
-    if (this.diff.startRound > 1) this.cash += this.startingBonus(this.diff.startRound);
+    if (this.startRoundNo > 1) this.cash += this.startingBonus(this.startRoundNo);
+    if (config.challenge?.cash !== undefined) this.cash = config.challenge.cash;
+    if (config.challenge?.lives !== undefined) this.lives = config.challenge.lives;
     if (this.perks.has('cash1')) this.cash += 100;
     if (this.perks.has('cash2')) this.cash += 200;
     if (this.perks.has('lives') && config.difficulty !== 'champion' && !this.sandbox) this.lives += 15;
-    if (config.challenge?.cash !== undefined) this.cash = config.challenge.cash;
-    if (config.challenge?.lives !== undefined) this.lives = config.challenge.lives;
+    this.startLives = this.lives;
   }
+
+  /** lives at the start of the game (campaign stars compare against them) */
+  readonly startLives: number;
 
   /** The challenge's bandit cap is reached (the hero doesn't count). */
   get atTowerCap(): boolean {
@@ -300,6 +310,11 @@ export class Game {
 
   get sandbox() {
     return this.config.difficulty === 'sandbox';
+  }
+
+  /** the round this game started at */
+  get startRoundNo() {
+    return this.config.challenge?.startRound ?? this.diff.startRound;
   }
 
   get lastRound() {
@@ -787,6 +802,10 @@ export class Game {
       const dur = Math.max(4, roundDuration(def));
       this.spawnQueue.push({ t: dur * rand(0.25, 0.75), type: 'golden', camo: false, regrow: false, fortified: false });
     }
+    const boss = this.config.challenge?.finalBoss;
+    if (boss && this.round === this.lastRound) {
+      this.spawnQueue.push({ t: Math.max(3, roundDuration(def) * 0.6), type: boss, camo: false, regrow: false, fortified: false });
+    }
     this.spawnQueue.sort((a, b) => a.t - b.t);
     this.roundActive = true;
     this.roundTime = 0;
@@ -797,7 +816,7 @@ export class Game {
       this.eventHit = new WeakSet();
       this.events.emit('mapEvent', { phase: 'warn', def: ev });
     }
-    if (this.shiftsAfter(this.round - 1) && this.round > this.diff.startRound) {
+    if (this.shiftsAfter(this.round - 1) && this.round > this.startRoundNo) {
       this.events.emit('pathShift', { routes: this.routesFor(), soon: false });
     }
     if (def.hint && !this.hintsShown.has(this.round)) {
