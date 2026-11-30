@@ -28,6 +28,8 @@ import { SYNERGIES } from '../game/synergy';
 import { WIN_SHARDS, COSMETICS } from '../game/cosmetics';
 import { lootPage } from './loot';
 import { modesPage } from './modes';
+import { eventPage, timeLeftLabel } from './events';
+import { claimable, currentEventState, eventChallenge, eventFor, msLeft, type EventCounters } from '../game/events';
 import { campaignPage, pendingIntro, storyScene } from './campaign';
 import { LEVEL_BY_ID, LEVELS, MAX_STARS, SHARDS_PER_STAR, chapterDone, chapterOf, levelChallenge, levelReward, starsFor, totalStars, type CampaignLevel, type StoryLine } from '../game/campaign';
 import { BOSS_RUSH, BOSS_RUSH_SHARDS, BOSS_RUSH_XP, CHALLENGE_BY_ID, type FixedChallenge } from '../game/modes';
@@ -384,8 +386,20 @@ export class App {
     const badge = this.levelBadge();
     // the gear speaks for itself: no label under it (the button keeps its accessible name)
     const gear = roundBtn(uiIcon('gear', '⚙️'), t('Settings'), this.tap(() => this.openSettings()), null, 'gear-btn no-label');
-    const top = h('div', { class: 'menu-top' }, badge, gear);
-    if (animate) stagger([badge, gear], 'anim-drop', 1);
+    // this week's event: a pill with its name and the time left
+    const wk = this.weekly();
+    const ev = eventFor(wk.week);
+    const evBadge = this.eventBadge();
+    const evBtn = h(
+      'button',
+      { class: 'event-btn', type: 'button', style: `--ev:${ev.color}`, title: t('Weekly Event') + ': ' + t(ev.name) },
+      uiIcon('target', '🎯'),
+      h('span', { class: 'evb-text' }, h('small', null, t('Weekly Event')), h('b', { class: 't-outline' }, t(ev.name)), h('span', { class: 'evb-time' }, timeLeftLabel(msLeft()))),
+      typeof evBadge === 'string' ? h('span', { class: 'badge' }, evBadge) : evBadge,
+    );
+    evBtn.addEventListener('click', this.tap(() => this.openEvent()));
+    const top = h('div', { class: 'menu-top' }, evBtn, badge, gear);
+    if (animate) stagger([evBtn, badge, gear], 'anim-drop', 1);
     return top;
   }
 
@@ -857,7 +871,7 @@ export class App {
   /** Red count on Star Loot: looks the player can afford and does not own yet. */
   private lootBadge(): string | null {
     const c = this.profile.cosmetics;
-    const n = COSMETICS.filter((x) => !c.owned.includes(x.id) && x.price <= c.shards).length;
+    const n = COSMETICS.filter((x) => !x.event && !c.owned.includes(x.id) && x.price <= c.shards).length;
     return n > 0 ? String(n) : null;
   }
 
@@ -879,6 +893,50 @@ export class App {
           host.close();
           this.startGame(c.mapId, c.difficulty, this.profile.heroId, c.challenge, c.mirror);
         },
+      }),
+    );
+  }
+
+  /** Lifetime counters the weekly goals are measured against. */
+  private eventCounters(): EventCounters {
+    const st = this.profile.stats;
+    return { pops: st.pops, bosses: st.bossesPopped, golden: st.golden ?? 0, wins: st.wins };
+  }
+
+  /** This week's event progress (a new week starts fresh from the current counters). */
+  private weekly() {
+    const s = currentEventState(this.profile.weekly, this.eventCounters());
+    if (s !== this.profile.weekly) {
+      this.profile.weekly = s;
+      saveProfile(this.profile);
+    }
+    return s;
+  }
+
+  /** Event button badge: goals to claim (count), or a dot while the event game is not won. */
+  private eventBadge(): string | HTMLElement | null {
+    const s = this.weekly();
+    const n = claimable(eventFor(s.week), s, this.eventCounters()).length;
+    if (n) return String(n);
+    return s.eventWon ? null : h('span', { class: 'badge-dot' });
+  }
+
+  private openEvent() {
+    const host = this.modalHost();
+    const s = this.weekly();
+    const ev = eventFor(s.week);
+    this.openPage((close) =>
+      eventPage({
+        profile: this.profile,
+        event: ev,
+        state: s,
+        counters: this.eventCounters(),
+        close,
+        onChange: () => (this.renderer.outfits = this.profile.cosmetics.outfits),
+        play: this.tap(() => {
+          host.close();
+          this.startGame(ev.mapId, ev.difficulty, this.profile.heroId, eventChallenge(ev, s.week));
+        }),
       }),
     );
   }
@@ -1197,6 +1255,13 @@ export class App {
         }
         modeShards += Math.max(0, stars - before) * SHARDS_PER_STAR;
         p.campaign[lv.id] = Math.max(before, stars);
+      } else if (ch.id.startsWith('event-')) {
+        const s = this.weekly();
+        if (ch.id === eventChallenge(eventFor(s.week), s.week).id && !s.eventWon) {
+          s.eventWon = true;
+          this.addXp(300, false);
+          first = true;
+        }
       } else if (!p.dailyDone[key] && ch.id === 'daily-' + key) {
         p.dailyDone[key] = true;
         p.stats.dailies = (p.stats.dailies ?? 0) + 1;
@@ -1240,7 +1305,7 @@ export class App {
     const camp = ch?.campaign ? this.campaignResult : null;
     const medal = !ch && MEDAL[d] ? uiIcon(MEDAL[d], MEDAL_EMOJI[d], 'medal-pop') : null;
     const fixed = ch ? CHALLENGE_BY_ID[ch.id] : undefined;
-    const firstXp = camp ? levelReward(camp.level).xp : ch?.bossRush ? BOSS_RUSH_XP : fixed ? fixed.xp : 500;
+    const firstXp = camp ? levelReward(camp.level).xp : ch?.bossRush ? BOSS_RUSH_XP : fixed ? fixed.xp : ch?.id.startsWith('event-') ? 300 : 500;
     const title = !ch
       ? t('{map} on {diff}', { map: t(g.map.name), diff: t(g.diff.name) })
       : ch.id.startsWith('daily-')

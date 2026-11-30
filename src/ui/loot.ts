@@ -3,6 +3,7 @@
  * the live preview (coat, pedestal and a test shot with its trail), and buy or wear looks on the
  * right, one tab per slot. Bought looks can be worn by every bandit type.
  */
+import { EVENT_BY_ID } from '../game/events';
 import { COSMETICS, COSMETIC_BY_ID, RARITY_COLOR, SLOTS, buyCosmetic, equipCosmetic, type CosmeticDef, type CosmeticSlot } from '../game/cosmetics';
 import { TOWERS, TOWER_ORDER } from '../game/towers';
 import type { TowerId } from '../game/towerTypes';
@@ -96,7 +97,9 @@ export function lootPage(o: LootOpts): HTMLElement {
       ? h('span', { class: 'loot-state on' }, uiIcon('check', '✓'), t('Worn'))
       : owned
         ? h('span', { class: 'loot-state' }, t('Wear'))
-        : h('span', { class: 'loot-price' + (afford ? '' : ' short') }, shardIcon(), fmt(c.price));
+        : c.event
+          ? h('span', { class: 'loot-price event' }, uiIcon('calendar', '📅'), t('Event'))
+          : h('span', { class: 'loot-price' + (afford ? '' : ' short') }, shardIcon(), fmt(c.price));
     const el = h(
       'button',
       { class: `loot-item r-${c.rarity}` + (owned ? ' owned' : '') + (wearing ? ' wearing' : ''), type: 'button', style: `--rc:${RARITY_COLOR[c.rarity]}`, title: t(c.desc) },
@@ -110,6 +113,14 @@ export function lootPage(o: LootOpts): HTMLElement {
 
   const tapItem = (c: CosmeticDef, el: HTMLElement) => {
     const owned = cos.owned.includes(c.id);
+    if (!owned && c.event) {
+      audio.play('error');
+      el.classList.remove('shake');
+      void el.offsetWidth;
+      el.classList.add('shake');
+      flash(t('Only from the weekly event “{name}”', { name: t(EVENT_BY_ID[c.event]?.name ?? '') }));
+      return;
+    }
     if (!owned) {
       if (!buyCosmetic(cos, c.id)) {
         audio.play('error');

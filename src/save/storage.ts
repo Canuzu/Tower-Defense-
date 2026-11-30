@@ -2,6 +2,7 @@ import type { SaveState } from '../game/Game';
 import type { ProgressState } from '../game/progression';
 import type { Difficulty } from '../game/types';
 import type { HeroId } from '../game/heroes';
+import type { EventState } from '../game/events';
 import { mirrorToNative } from './durable';
 import { defaultCosmetics, type CosmeticsState } from '../game/cosmetics';
 
@@ -52,6 +53,8 @@ export interface Profile {
   campaign: Record<string, number>;
   /** campaign story scenes already shown ('c1:intro', 'c1:outro', ...) */
   story: string[];
+  /** this week's event progress (see game/events.ts) */
+  weekly: EventState | null;
   /** bandit progression (see game/progression.ts) */
   towerXp: ProgressState['towerXp'];
   towerXpTotal: ProgressState['towerXpTotal'];
@@ -93,6 +96,7 @@ export const defaultProfile = (): Profile => ({
   bossRushBest: 0,
   campaign: {},
   story: [],
+  weekly: null,
   towerXp: {},
   towerXpTotal: {},
   towerUnlocks: {},
@@ -140,6 +144,7 @@ export function loadProfile(): Profile {
     bossRushBest: p.bossRushBest ?? 0,
     campaign: p.campaign ?? {},
     story: p.story ?? [],
+    weekly: p.weekly ?? null,
     towerXp: p.towerXp ?? {},
     towerXpTotal: p.towerXpTotal ?? {},
     towerUnlocks: p.towerUnlocks ?? {},

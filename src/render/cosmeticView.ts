@@ -33,6 +33,17 @@ export function trailFx(P: Particles, x: number, y: number, id: string) {
     case 'comet':
       P.spawn(PK.Flash, x, y, { life: 0.22, size: 7, size2: 2, color: r < 0.5 ? c.color : c.color2 });
       break;
+    case 'meteor':
+      P.spawn(PK.Flame, x + rand(-3, 3), y + rand(-3, 3), { life: 0.35, size: 7 + Math.random() * 4, color: r < 0.5 ? c.color : c.color2, vy: -20 });
+      if (r < 0.3) P.spawn(PK.Smoke, x, y, { life: 0.5, size: 5, size2: 10, color: '#5a4a5a', vy: -10 });
+      break;
+    case 'lightning':
+      if (r < 0.7) P.spawn(PK.Spark, x, y, { life: 0.18, size: 7, color: r < 0.35 ? c.color : c.color2, vx: rand(-90, 90), vy: rand(-90, 90) });
+      if (r < 0.15) P.spawn(PK.Flash, x, y, { life: 0.12, size: 9, size2: 2, color: c.color });
+      break;
+    case 'crystals':
+      if (r < 0.45) P.spawn(PK.Star, x + rand(-5, 5), y + rand(-5, 5), { life: 0.6, size: 3 + Math.random() * 3, color: r < 0.25 ? c.color : c.color2, vr: rand(-6, 6), vy: 12 });
+      break;
   }
 }
 
@@ -112,6 +123,84 @@ export function drawPedestal(ctx: CanvasRenderingContext2D, P: Particles, x: num
           ctx.fillStyle = i % 2 ? c.color : c.color2;
           ctx.beginPath();
           ctx.ellipse(px, py, 5, 2.8, a * 2, 0, TAU);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'coinring': {
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = c.color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, ry, 0, 0, TAU);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + (still ? 0.3 : t * 0.7);
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * ry - (still ? 0 : Math.abs(Math.sin(t * 4 + i)) * 4);
+        // a coin turning: its width follows the spin
+        const w = 5.5 * Math.max(0.2, Math.abs(Math.cos(t * 3 + i * 0.9)));
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#b77a00';
+        ctx.beginPath();
+        ctx.ellipse(px, py + 1, w, 5.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.ellipse(px, py, w, 5.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = c.color2;
+        ctx.beginPath();
+        ctx.ellipse(px - w * 0.3, py - 1.5, w * 0.35, 1.8, 0, 0, TAU);
+        ctx.fill();
+      }
+      if (spawn && Math.random() < 0.05) P.spawn(PK.Star, x + rand(-r, r), y + rand(-ry, ry) - 6, { vy: -25, life: 0.5, size: 3.5, color: c.color2, vr: 4 });
+      break;
+    }
+    case 'aurora': {
+      // wavy curtains of light circling the ring, slowly shifting between the two colours
+      const n = 24;
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * TAU;
+        const k = 0.5 + 0.5 * Math.sin(a0 * 3 + (still ? 0 : t * 1.6));
+        const h = 6 + k * 14;
+        const px = x + Math.cos(a0) * r;
+        const py = y + Math.sin(a0) * ry;
+        const g = ctx.createLinearGradient(px, py, px, py - h);
+        g.addColorStop(0, i % 3 ? c.color : c.color2);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.35 + k * 0.4;
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px, py - h);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, ry, 0, 0, TAU);
+      ctx.stroke();
+      break;
+    }
+    case 'galaxy': {
+      // two spiral arms of dots turning around a bright core
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(glowSprite(c.color2), x - r * 0.5, y - ry * 0.6, r, ry * 1.2);
+      const n = 26;
+      for (let arm = 0; arm < 2; arm++) {
+        for (let i = 0; i < n; i++) {
+          const f = i / n;
+          const a = arm * Math.PI + f * 4.2 + (still ? 0 : t * 1.1);
+          const rr = 0.18 + f * 0.86;
+          ctx.globalAlpha = 0.9 - f * 0.55;
+          ctx.fillStyle = i % 4 === 0 ? '#ffffff' : f < 0.5 ? c.color : c.color2;
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * r * rr, y + Math.sin(a) * ry * rr, 2.6 - f * 1.2, 0, TAU);
           ctx.fill();
         }
       }

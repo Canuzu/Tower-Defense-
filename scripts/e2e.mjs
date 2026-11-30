@@ -341,6 +341,32 @@ await scenario('Campaign: story, world map, a level won with stars, the next one
   check('"Next level" starts level 2', true);
 });
 
+await scenario('Weekly event: play it, win it, claim the goals, earn the exclusive look', {}, async (page) => {
+  await page.goto(base);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await skipIntro(page);
+  await page.locator('.event-btn').click();
+  await page.locator('.event').waitFor();
+  check('the event page shows three goals', (await page.locator('.ev-goal').count()) === 3);
+  await page.locator('.ev-play').click();
+  await page.waitForFunction(() => window.__app?.game?.config.challenge?.id?.startsWith('event-'));
+  check('the event game has its twist', await page.evaluate(() => !!window.__app.game.config.challenge.mods));
+  await page.evaluate(() => { const g = window.__app.game; g.round = g.lastRound; g.startRound(); for (const e of g.enemies) e.alive = false; g.spawnQueue = []; });
+  await page.waitForFunction(() => window.__app.game.won, null, { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  check('winning it counts for the week', await page.evaluate(() => window.__app.profile.weekly?.eventWon === true));
+  // the two week goals: pretend a busy week
+  await page.evaluate(() => { const s = window.__app.profile.stats; s.pops += 1e6; s.bossesPopped += 100; s.golden = (s.golden ?? 0) + 100; s.wins += 20; window.__app.showMenu(); });
+  await page.locator('.event-btn').click();
+  await page.locator('.event').waitFor();
+  const before = await page.evaluate(() => window.__app.profile.cosmetics.shards);
+  for (let i = 0; i < 3; i++) await page.locator('.ev-claim').first().click();
+  const after = await page.evaluate(() => ({ shards: window.__app.profile.cosmetics.shards, owned: window.__app.profile.cosmetics.owned }));
+  check('claiming pays the shards', after.shards - before === 100, JSON.stringify(after));
+  check('all three goals give the exclusive look', after.owned.length === 1, JSON.stringify(after.owned));
+});
+
 await browser.close();
 await server.close();
 console.log(`\n${passed} passed, ${failed} failed`);

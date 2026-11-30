@@ -21,6 +21,8 @@ export interface CosmeticDef {
   color: string;
   /** second colour for gradients */
   color2: string;
+  /** only earned from this weekly event (see events.ts), never sold */
+  event?: string;
 }
 
 export const COSMETICS: CosmeticDef[] = [
@@ -45,6 +47,13 @@ export const COSMETICS: CosmeticDef[] = [
   { id: 'snow', slot: 'trail', name: 'Snow Flurry', desc: 'Shots leave a flurry of snowflakes.', rarity: 'rare', price: 130, color: '#e8fbff', color2: '#9be7ff' },
   { id: 'confetti', slot: 'trail', name: 'Party Confetti', desc: 'Every shot is a celebration.', rarity: 'rare', price: 160, color: '#ff4d6d', color2: '#4cc9ff' },
   { id: 'comet', slot: 'trail', name: 'Comet Tail', desc: 'Shots glow with a bright comet tail.', rarity: 'epic', price: 280, color: '#c77dff', color2: '#7bdff2' },
+  // weekly event exclusives (earned, never sold)
+  { id: 'coinring', slot: 'pedestal', name: 'Coin Circle', desc: 'Gold coins dance around its feet.', rarity: 'legendary', price: 0, color: '#ffc531', color2: '#fff3a8', event: 'goldrush' },
+  { id: 'aurora', slot: 'pedestal', name: 'Northern Lights', desc: 'A shimmering aurora at its feet.', rarity: 'legendary', price: 0, color: '#6ff0d0', color2: '#b07cff', event: 'frostnight' },
+  { id: 'galaxy', slot: 'pedestal', name: 'Galaxy Swirl', desc: 'A tiny galaxy spins under its feet.', rarity: 'legendary', price: 0, color: '#ff5fb7', color2: '#7b8cff', event: 'giants' },
+  { id: 'meteor', slot: 'trail', name: 'Meteor Fire', desc: 'Shots burn like a falling meteor.', rarity: 'legendary', price: 0, color: '#ff7a2f', color2: '#ffe066', event: 'comets' },
+  { id: 'lightning', slot: 'trail', name: 'Lightning Trail', desc: 'Shots crackle with lightning.', rarity: 'legendary', price: 0, color: '#7fe4ff', color2: '#ffffff', event: 'turbo' },
+  { id: 'crystals', slot: 'trail', name: 'Crystal Trail', desc: 'Shots leave sparkling star crystals.', rarity: 'legendary', price: 0, color: '#c77dff', color2: '#f2d9ff', event: 'shardstorm' },
 ];
 
 export const COSMETIC_BY_ID: Record<string, CosmeticDef> = Object.fromEntries(COSMETICS.map((c) => [c.id, c]));
@@ -67,8 +76,15 @@ export const defaultCosmetics = (): CosmeticsState => ({ shards: 0, owned: [], o
 /** Buys `id` if affordable and not owned yet. */
 export function buyCosmetic(s: CosmeticsState, id: string): boolean {
   const c = COSMETIC_BY_ID[id];
-  if (!c || s.owned.includes(id) || s.shards < c.price) return false;
+  if (!c || c.event || s.owned.includes(id) || s.shards < c.price) return false;
   s.shards -= c.price;
+  s.owned.push(id);
+  return true;
+}
+
+/** Gives an event look (no shards). Returns true when it was new. */
+export function grantCosmetic(s: CosmeticsState, id: string): boolean {
+  if (!COSMETIC_BY_ID[id] || s.owned.includes(id)) return false;
   s.owned.push(id);
   return true;
 }

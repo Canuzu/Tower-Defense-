@@ -7176,3 +7176,268 @@ html.reduce-motion .undo-bar * {
     transform: scale(2.4) rotate(-40deg);
   }
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Weekly event page
+ * --------------------------------------------------------------------------------------------- */
+
+.event {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 14px;
+  align-items: start;
+  text-align: left;
+}
+
+.ev-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ev-card h2 {
+  --stroke: 6px;
+  margin: 0;
+  color: var(--ev);
+  font-size: clamp(calc(22px * var(--k, 1)), 5vh, calc(34px * var(--k, 1)));
+  line-height: 1;
+}
+
+.ev-card p {
+  margin: 0;
+  color: var(--c-muted);
+  font-weight: 700;
+  font-size: clamp(calc(12px * var(--k, 1)), 2.3vh, calc(15px * var(--k, 1)));
+}
+
+.ev-map {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  border-radius: var(--r-md);
+  border: var(--bw) solid var(--c-ink);
+  overflow: hidden;
+  box-shadow: 0 0 0 3px var(--ev), 0 4px 0 rgba(9, 4, 28, 0.7), 0 0 30px color-mix(in srgb, var(--ev) 45%, transparent);
+}
+
+.ev-map > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ev-where {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+}
+
+.mode-rules li.mod {
+  background: color-mix(in srgb, var(--ev) 40%, rgba(9, 4, 28, 0.6));
+}
+
+.ev-play.btn.big {
+  align-self: flex-start;
+  --bh: clamp(calc(50px * var(--k, 1)), 10vh, calc(64px * var(--k, 1)));
+  font-size: clamp(calc(20px * var(--k, 1)), 4.4vh, calc(28px * var(--k, 1)));
+}
+
+.ev-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ev-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ev-goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.ev-goal.ready {
+  box-shadow: inset 0 0 0 2px #ffd166, 0 0 16px rgba(255, 209, 102, 0.35);
+}
+
+.ev-goal.got {
+  opacity: 0.75;
+}
+
+.ev-goal-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ev-goal-text b {
+  font-size: clamp(calc(13px * var(--k, 1)), 2.5vh, calc(16px * var(--k, 1)));
+}
+
+.ev-pay,
+.ev-got {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 900;
+  color: var(--c-muted);
+}
+
+.ev-pay .ico,
+.ev-claim .ico {
+  width: calc(18px * var(--k, 1));
+  height: calc(18px * var(--k, 1));
+}
+
+.ev-got .ico {
+  width: calc(26px * var(--k, 1));
+  height: calc(26px * var(--k, 1));
+}
+
+.ev-claim.btn {
+  --bh: calc(40px * var(--k, 1));
+  font-size: calc(16px * var(--k, 1));
+}
+
+.ev-claim span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ev-reward {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ev) 30%, transparent), rgba(30, 14, 70, 0.6)), var(--c-panel, #24184f);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ev) 60%, transparent), 0 4px 0 rgba(9, 4, 28, 0.7);
+  overflow: hidden;
+}
+
+.ev-reward.won {
+  box-shadow: inset 0 0 0 3px #ffd166, 0 0 26px rgba(255, 209, 102, 0.5);
+}
+
+.ev-canvas {
+  flex: none;
+  width: clamp(calc(110px * var(--k, 1)), 20vh, calc(170px * var(--k, 1)));
+  aspect-ratio: 1;
+  border-radius: var(--r-md);
+  background: radial-gradient(circle at 50% 70%, rgba(255, 255, 255, 0.12), rgba(10, 5, 30, 0.55) 70%);
+}
+
+.ev-reward-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ev-reward-text small {
+  color: var(--ev);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
+.ev-reward-text b {
+  --stroke: 5px;
+  font-size: clamp(calc(18px * var(--k, 1)), 3.8vh, calc(25px * var(--k, 1)));
+}
+
+.ev-reward-text span {
+  color: var(--c-muted);
+  font-weight: 700;
+  font-size: calc(13px * var(--k, 1));
+}
+
+.loot-price.event {
+  color: #ffd166;
+}
+
+@media (max-width: 760px) {
+  .event {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* weekly event pill in the menu's top bar */
+.event-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: clamp(calc(50px * var(--k, 1)), 13vh, calc(60px * var(--k, 1)));
+  padding: 0 16px 0 6px;
+  border-radius: 999px;
+  border: 3px solid var(--c-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ev) 80%, #fff), color-mix(in srgb, var(--ev) 70%, #4a1470));
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 4px 0 rgba(9, 4, 28, 0.7), 0 0 18px color-mix(in srgb, var(--ev) 50%, transparent);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.event-btn > .ico {
+  width: calc(40px * var(--k, 1));
+  height: calc(40px * var(--k, 1));
+  flex: none;
+  animation: mode-bob 2.6s ease-in-out infinite;
+}
+
+.evb-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.evb-text small,
+.evb-time {
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6), 0 0 3px rgba(0, 0, 0, 0.5);
+}
+
+.evb-text small {
+  font-size: calc(10px * var(--k, 1));
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.85;
+}
+
+.evb-text b {
+  --stroke: 4px;
+  font-size: clamp(calc(14px * var(--k, 1)), 3.2vh, calc(18px * var(--k, 1)));
+  white-space: nowrap;
+}
+
+.evb-time {
+  font-size: calc(11px * var(--k, 1));
+  font-weight: 800;
+  opacity: 0.85;
+}
+
+.event-btn > .badge-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: calc(16px * var(--k, 1));
+  height: calc(16px * var(--k, 1));
+  border-radius: 50%;
+  border: 2.5px solid var(--c-ink);
+  background: radial-gradient(circle at 40% 35%, #c8ffb0, #5bdc5a 55%, #23a24d);
+}
+
+.event-btn:active {
+  transform: translateY(2px);
+}

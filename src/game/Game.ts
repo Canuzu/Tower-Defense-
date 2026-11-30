@@ -68,6 +68,23 @@ export interface ChallengeDef {
   finalBoss?: GloopId;
   /** a campaign level: the player's own perks and upgrade unlocks apply */
   campaign?: boolean;
+  /** weekly event twists (see game/events.ts) */
+  mods?: GameMods;
+}
+
+export interface GameMods {
+  /** chance per round of a Lucky Star (normally 0.28 from round 6; with this from round 3) */
+  golden?: number;
+  /** star speed multiplier */
+  speed?: number;
+  /** multiplier on cash earned (pops, round bonus) */
+  cash?: number;
+  /** multiplier on dropped star shards */
+  shards?: number;
+  /** boss health multiplier */
+  bossHp?: number;
+  /** from round 10, every 5th round brings an extra comet */
+  comets?: boolean;
 }
 
 export interface GameConfig {
@@ -596,6 +613,7 @@ export class Game {
   }
 
   earn(v: number, counts = true) {
+    if (counts) v *= this.config.challenge?.mods?.cash ?? 1;
     this.cash += v;
     if (counts) this.stats.cashEarned += v;
   }
@@ -798,7 +816,11 @@ export class Game {
         this.spawnQueue.push({ t: gr.delay + i * gr.gap, type: gr.type, camo: !!gr.camo, regrow: !!gr.regrow, fortified: !!gr.fortified });
       }
     }
-    if (this.round >= 6 && !this.sandbox && Math.random() < 0.28) {
+    const mods = this.config.challenge?.mods;
+    if (mods?.comets && this.round >= 10 && this.round % 5 === 0) {
+      this.spawnQueue.push({ t: Math.max(2, roundDuration(def) * 0.4), type: 'moab', camo: false, regrow: false, fortified: false });
+    }
+    if (this.round >= (mods?.golden ? 3 : 6) && !this.sandbox && Math.random() < (mods?.golden ?? 0.28)) {
       const dur = Math.max(4, roundDuration(def));
       this.spawnQueue.push({ t: dur * rand(0.25, 0.75), type: 'golden', camo: false, regrow: false, fortified: false });
     }
@@ -1065,10 +1087,10 @@ export class Game {
       camo: opts.camo,
       regrowMax: opts.regrow ? type : null,
       fortified: opts.fortified,
-      hpMul: bossHealthMul(this.round),
+      hpMul: bossHealthMul(this.round) * (this.config.challenge?.mods?.bossHp ?? 1),
       lane: def.boss ? 0 : rand(-laneMax, laneMax) * LANE_SPREAD,
     });
-    e.speedMul = speedMul(this.round);
+    e.speedMul = speedMul(this.round) * (this.config.challenge?.mods?.speed ?? 1);
     if (type === 'golden') {
       e.maxHp = e.hp = 6 + this.round * 0.9;
       this.events.emit('hint', '✨ A Lucky Star appeared! Shatter it before it escapes for bonus cash!');
@@ -1296,7 +1318,7 @@ export class Game {
         camo: e.camo,
         regrowMax: e.regrowMax,
         fortified: false,
-        hpMul: bossHealthMul(this.round),
+        hpMul: bossHealthMul(this.round) * (this.config.challenge?.mods?.bossHp ?? 1),
         lane: cdef.boss ? 0 : clamp(e.lane + rand(-4, 4), -laneMax, laneMax),
       });
       c.speedMul = e.speedMul;
@@ -1341,6 +1363,7 @@ export class Game {
   /** Star loot: `n` shards drop at (x, y) (never in sandbox, where everything is free). */
   private dropShards(x: number, y: number, n: number) {
     if (this.sandbox || n <= 0) return;
+    n = Math.round(n * (this.config.challenge?.mods?.shards ?? 1));
     this.stats.shards = (this.stats.shards ?? 0) + n;
     this.fx.shards(x, y, n);
   }
