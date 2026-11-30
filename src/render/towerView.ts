@@ -207,6 +207,10 @@ export function towerPose(t: Tower, v: TowerVis, dt: number, time: number, gameT
   p.bsy *= 1 + br;
   p.bsx *= 1 - br * 0.5;
 
+  // tiers 1-2 have no own look: the bandit grows a little with each of them
+  const top = Math.max(t.tiers[0] ?? 0, t.tiers[1] ?? 0, t.tiers[2] ?? 0);
+  if (top > 0) p.scale *= 1 + 0.035 * Math.min(top, 2);
+
   // placement pop-in
   const age = gameTime - t.placedAt;
   if (age >= 0 && age < T.popIn) {

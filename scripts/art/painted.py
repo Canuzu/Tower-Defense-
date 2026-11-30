@@ -1,8 +1,10 @@
-"""Build tower sprites from hand-painted figures (scripts/art/painted/<id>_base|final.webp).
+"""Build tower sprites from hand-painted figures (scripts/art/painted/<id>_base.webp, <id>_p1..3.webp).
 
-Base look and tier 3 use the base painting, tiers 4-5 the final painting
-(or the base one if there is none). Path looks get a soft coloured aura that
-grows with the tier. Size is matched to the sprite each look replaces.
+<id>_pN is the final form (tier 5) of upgrade path N. Tier 3 shows the base
+painting with an aura in the path colour; tiers 4 and 5 show the path's final
+form (tier 4 a bit smaller, lighter aura). A path without its own painting
+uses the base painting with a growing aura. Size is matched to the sprite each
+look replaces.
 Usage: python3 scripts/art/painted.py drake wild gong
 """
 import json, sys
@@ -39,17 +41,22 @@ def aura(img, colour, strength):
 
 def build(tid, index):
     base = Image.open(SRC / f'{tid}_base.webp').convert('RGBA')
-    fp = SRC / f'{tid}_final.webp'
-    final = Image.open(fp).convert('RGBA') if fp.exists() else base
+    old = index[f't_{tid}']
+    base_ratio = old['h'] / (old['w'] * old['foot'])
+    finals = {}
+    for p in (1, 2, 3):
+        fp = SRC / f'{tid}_p{p}.webp'
+        finals[p] = Image.open(fp).convert('RGBA') if fp.exists() else base
     for suf, path, tier in VARIANTS:
-        src = final if tier >= 4 else base
+        src = finals[path] if tier >= 4 else base
         im = src.copy()
         im.thumbnail((MAXD, MAXD), Image.LANCZOS)
         canvas = Image.new('RGBA', (im.width + 2 * PAD, im.height + 2 * PAD), (0, 0, 0, 0))
         canvas.alpha_composite(im, (PAD, PAD))
         im = canvas
         if path:
-            im = aura(im, AURA[tid][path - 1], {3: 0, 4: 1, 5: 2}[tier] + (1 if src is base and tier >= 4 else 0))
+            own = src is not base
+            im = aura(im, AURA[tid][path - 1], {3: 1, 4: 0 if own else 2, 5: 2 if own else 3}[tier])
         im = im.crop(im.getbbox())
         a = np.asarray(im.getchannel('A')) > 128
         rows = np.where(a.any(1))[0]
@@ -59,8 +66,8 @@ def build(tid, index):
         ax = float(np.median(xs)) / im.width
         ay = (y1 - 0.02 * im.height) / im.height
         name = f't_{tid}{suf}'
-        old = index[name]
-        ratio = old['h'] / (old['w'] * old['foot'])  # on-screen height in tile units
+        # on-screen height in tile units: the base keeps the old sprite's height, higher tiers grow a little
+        ratio = base_ratio * {0: 1.0, 3: 1.04, 4: 1.05 if src is not base else 1.08, 5: 1.12}[tier]
         w, h = im.size
         im.save(SPR / f'{name}.webp', 'WEBP', quality=90, method=6)
         index[name] = {'file': f'sprites/{name}.webp', 'w': w, 'h': h, 'ax': round(ax, 4), 'ay': round(ay, 4),

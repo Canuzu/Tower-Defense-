@@ -1343,11 +1343,11 @@
  },
  "t_gong_p1_3": {
   "file": "sprites/t_gong_p1_3.webp",
-  "w": 373,
-  "h": 384,
-  "ax": 0.6394,
-  "ay": 0.9097,
-  "foot": 0.6434
+  "w": 388,
+  "h": 389,
+  "ax": 0.6508,
+  "ay": 0.908,
+  "foot": 0.6055
  },
  "t_gong_p1_4": {
   "file": "sprites/t_gong_p1_4.webp",
@@ -1355,7 +1355,7 @@
   "h": 389,
   "ax": 0.6148,
   "ay": 0.908,
-  "foot": 0.6264
+  "foot": 0.5771
  },
  "t_gong_p1_5": {
   "file": "sprites/t_gong_p1_5.webp",
@@ -1363,15 +1363,15 @@
   "h": 389,
   "ax": 0.6148,
   "ay": 0.908,
-  "foot": 0.6078
+  "foot": 0.5565
  },
  "t_gong_p2_3": {
   "file": "sprites/t_gong_p2_3.webp",
-  "w": 373,
-  "h": 384,
-  "ax": 0.6394,
-  "ay": 0.9097,
-  "foot": 0.6499
+  "w": 388,
+  "h": 389,
+  "ax": 0.6508,
+  "ay": 0.908,
+  "foot": 0.6055
  },
  "t_gong_p2_4": {
   "file": "sprites/t_gong_p2_4.webp",
@@ -1379,7 +1379,7 @@
   "h": 389,
   "ax": 0.6148,
   "ay": 0.908,
-  "foot": 0.6977
+  "foot": 0.5771
  },
  "t_gong_p2_5": {
   "file": "sprites/t_gong_p2_5.webp",
@@ -1387,15 +1387,15 @@
   "h": 389,
   "ax": 0.6148,
   "ay": 0.908,
-  "foot": 0.5675
+  "foot": 0.5565
  },
  "t_gong_p3_3": {
   "file": "sprites/t_gong_p3_3.webp",
-  "w": 373,
-  "h": 384,
-  "ax": 0.6394,
-  "ay": 0.9097,
-  "foot": 0.6499
+  "w": 388,
+  "h": 389,
+  "ax": 0.6508,
+  "ay": 0.908,
+  "foot": 0.6055
  },
  "t_gong_p3_4": {
   "file": "sprites/t_gong_p3_4.webp",
@@ -1403,7 +1403,7 @@
   "h": 389,
   "ax": 0.6148,
   "ay": 0.908,
-  "foot": 0.6171
+  "foot": 0.5771
  },
  "t_gong_p3_5": {
   "file": "sprites/t_gong_p3_5.webp",
@@ -1411,7 +1411,7 @@
   "h": 389,
   "ax": 0.6148,
   "ay": 0.908,
-  "foot": 0.676
+  "foot": 0.5565
  },
  "t_goo": {
   "file": "sprites/t_goo.webp",
@@ -2079,79 +2079,79 @@
   "h": 392,
   "ax": 0.6582,
   "ay": 0.906,
-  "foot": 0.544
+  "foot": 0.5935
  },
  "t_wild_p1_4": {
   "file": "sprites/t_wild_p1_4.webp",
-  "w": 392,
-  "h": 392,
-  "ax": 0.6645,
-  "ay": 0.906,
-  "foot": 0.6461
+  "w": 386,
+  "h": 388,
+  "ax": 0.6658,
+  "ay": 0.913,
+  "foot": 0.6363
  },
  "t_wild_p1_3": {
   "file": "sprites/t_wild_p1_3.webp",
-  "w": 379,
-  "h": 381,
-  "ax": 0.5435,
-  "ay": 0.9144,
-  "foot": 0.6255
+  "w": 391,
+  "h": 392,
+  "ax": 0.5524,
+  "ay": 0.9086,
+  "foot": 0.6408
  },
  "t_wild_p2_3": {
   "file": "sprites/t_wild_p2_3.webp",
-  "w": 379,
-  "h": 381,
-  "ax": 0.5435,
-  "ay": 0.9144,
-  "foot": 0.6355
+  "w": 391,
+  "h": 392,
+  "ax": 0.5524,
+  "ay": 0.9086,
+  "foot": 0.6408
  },
  "t_wild_p2_4": {
   "file": "sprites/t_wild_p2_4.webp",
-  "w": 392,
+  "w": 391,
   "h": 392,
-  "ax": 0.6645,
-  "ay": 0.906,
-  "foot": 0.5833
+  "ax": 0.5537,
+  "ay": 0.9086,
+  "foot": 0.617
  },
  "t_wild_p3_3": {
   "file": "sprites/t_wild_p3_3.webp",
-  "w": 379,
-  "h": 381,
-  "ax": 0.5435,
-  "ay": 0.9144,
-  "foot": 0.6285
+  "w": 391,
+  "h": 392,
+  "ax": 0.5524,
+  "ay": 0.9086,
+  "foot": 0.6408
  },
  "t_wild_p2_5": {
   "file": "sprites/t_wild_p2_5.webp",
-  "w": 392,
+  "w": 391,
   "h": 392,
-  "ax": 0.6582,
-  "ay": 0.906,
-  "foot": 0.5224
+  "ax": 0.555,
+  "ay": 0.9086,
+  "foot": 0.595
  },
  "t_wild_p3_4": {
   "file": "sprites/t_wild_p3_4.webp",
-  "w": 392,
+  "w": 391,
   "h": 392,
-  "ax": 0.6645,
-  "ay": 0.906,
-  "foot": 0.5452
+  "ax": 0.5537,
+  "ay": 0.9086,
+  "foot": 0.617
  },
  "t_wild_p3_5": {
   "file": "sprites/t_wild_p3_5.webp",
-  "w": 392,
+  "w": 391,
   "h": 392,
-  "ax": 0.6582,
-  "ay": 0.906,
-  "foot": 0.5495
+  "ax": 0.555,
+  "ay": 0.9086,
+  "foot": 0.595
  },
  "t_drake_p1_3": {
   "file": "sprites/t_drake_p1_3.webp",
-  "w": 339,
-  "h": 365,
-  "ax": 0.6475,
-  "ay": 0.9088,
-  "foot": 0.7229
+  "w": 356,
+  "h": 382,
+  "ax": 0.6194,
+  "ay": 0.8727,
+  "foot": 0.7144
  },
  "t_drake": {
   "file": "sprites/t_drake.webp",
@@ -2163,43 +2163,43 @@
  },
  "t_drake_p1_5": {
   "file": "sprites/t_drake_p1_5.webp",
-  "w": 392,
-  "h": 382,
-  "ax": 0.523,
-  "ay": 0.9067,
-  "foot": 0.632
+  "w": 381,
+  "h": 392,
+  "ax": 0.4948,
+  "ay": 0.8499,
+  "foot": 0.6361
  },
  "t_drake_p1_4": {
   "file": "sprites/t_drake_p1_4.webp",
-  "w": 392,
-  "h": 382,
-  "ax": 0.486,
-  "ay": 0.9067,
-  "foot": 0.6236
+  "w": 368,
+  "h": 392,
+  "ax": 0.4864,
+  "ay": 0.8499,
+  "foot": 0.6829
  },
  "t_drake_p2_4": {
   "file": "sprites/t_drake_p2_4.webp",
-  "w": 392,
-  "h": 382,
-  "ax": 0.486,
-  "ay": 0.9067,
-  "foot": 0.6419
+  "w": 368,
+  "h": 392,
+  "ax": 0.4864,
+  "ay": 0.8499,
+  "foot": 0.6829
  },
  "t_drake_p2_5": {
   "file": "sprites/t_drake_p2_5.webp",
-  "w": 392,
-  "h": 382,
-  "ax": 0.523,
-  "ay": 0.9067,
-  "foot": 0.6129
+  "w": 381,
+  "h": 392,
+  "ax": 0.4948,
+  "ay": 0.8499,
+  "foot": 0.6361
  },
  "t_drake_p2_3": {
   "file": "sprites/t_drake_p2_3.webp",
-  "w": 339,
-  "h": 365,
-  "ax": 0.6475,
-  "ay": 0.9088,
-  "foot": 0.7287
+  "w": 356,
+  "h": 382,
+  "ax": 0.6194,
+  "ay": 0.8727,
+  "foot": 0.7144
  },
  "t_drake_p3_5": {
   "file": "sprites/t_drake_p3_5.webp",
@@ -2207,15 +2207,15 @@
   "h": 382,
   "ax": 0.523,
   "ay": 0.9067,
-  "foot": 0.5594
+  "foot": 0.6025
  },
  "t_drake_p3_3": {
   "file": "sprites/t_drake_p3_3.webp",
-  "w": 339,
-  "h": 365,
-  "ax": 0.6475,
-  "ay": 0.9088,
-  "foot": 0.7042
+  "w": 356,
+  "h": 382,
+  "ax": 0.6194,
+  "ay": 0.8727,
+  "foot": 0.7144
  },
  "t_stretch": {
   "file": "sprites/t_stretch.webp",
@@ -2235,11 +2235,11 @@
  },
  "t_drake_p3_4": {
   "file": "sprites/t_drake_p3_4.webp",
-  "w": 392,
-  "h": 382,
-  "ax": 0.486,
-  "ay": 0.9067,
-  "foot": 0.5635
+  "w": 387,
+  "h": 375,
+  "ax": 0.4806,
+  "ay": 0.908,
+  "foot": 0.639
  },
  "t_stretch_p1_4": {
   "file": "sprites/t_stretch_p1_4.webp",
