@@ -8,6 +8,7 @@
  * (shards, bandit XP, outfits, settings) come from the copy saved last.
  */
 import type { Profile } from './storage';
+import { sanitizeLook } from '../game/profileLook';
 import { cloudLoad, cloudSave, servicesSupported } from '../platform/gameServices';
 
 type Num = Record<string, number | undefined>;
@@ -69,6 +70,7 @@ export function mergeProfiles(local: Profile, remote: Profile): Profile {
     seenBase: Math.min(local.seenBase, remote.seenBase),
     revealed: Math.max(local.revealed, remote.revealed),
     cosmetics: { ...newer.cosmetics, owned: union(local.cosmetics.owned, remote.cosmetics.owned) },
+    look: { ...newer.look, frames: union(local.look.frames, remote.look.frames), wonders: Math.max(local.look.wonders, remote.look.wonders) },
     // this device's settings stay this device's
     settings: local.settings,
     updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0),
@@ -101,7 +103,7 @@ export async function syncFromCloud(local: Profile, defaults: () => Profile): Pr
     return null;
   }
   // older cloud copies miss newer fields: fill them like loadProfile does
-  const merged = mergeProfiles(local, { ...defaults(), ...remote, stats: { ...defaults().stats, ...remote.stats }, cosmetics: { ...defaults().cosmetics, ...remote.cosmetics } });
+  const merged = mergeProfiles(local, { ...defaults(), ...remote, stats: { ...defaults().stats, ...remote.stats }, cosmetics: { ...defaults().cosmetics, ...remote.cosmetics }, look: sanitizeLook(remote.look) });
   pushNow(merged);
   return merged;
 }

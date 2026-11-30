@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DE } from '../src/i18n/de';
-import { setLang, t } from '../src/i18n';
+import { setLang } from '../src/i18n';
 import { TOWERS } from '../src/game/towers';
 import { HEROES } from '../src/game/heroes';
 import { GLOOPS } from '../src/game/gloops';
@@ -107,17 +107,8 @@ describe('terminology (one language: Banditen, Splitter, Münze)', () => {
     expect(missing).toEqual([]);
   });
 
-  it('the frenzy meter has one name: every other text refers to it as {frenzy}', () => {
-    const others = Object.entries(DE).filter(([k]) => k !== 'FRENZY');
-    expect(others.filter(([k, v]) => /FRENZY/.test(k) || /RASEREI|TURBO/i.test(v)).map(([k]) => k)).toEqual([]);
-    expect(dataStrings().filter((s) => /FRENZY/.test(s))).toEqual([]);
-    setLang('de');
-    expect(t('FRENZY')).toBe('RASEREI');
-    expect(t('TAP: {frenzy}!')).toBe('TIPPEN: RASEREI!');
-    expect(t('{frenzy} {n}s', { n: 7 })).toBe('RASEREI 7s');
-    expect(t('Unleash {frenzy} 10 times.')).toContain('RASEREI');
-    setLang('en');
-    expect(t('TAP: {frenzy}!')).toBe('TAP: FRENZY!');
-    expect(t('{frenzy} lasts 3 seconds longer.')).toBe('FRENZY lasts 3 seconds longer.');
+  it('the Frenzy is gone: no text mentions it any more', () => {
+    expect(Object.entries(DE).filter(([k, v]) => /frenzy/i.test(k) || /RASEREI|TURBO/i.test(v)).map(([k]) => k)).toEqual([]);
+    expect(dataStrings().filter((s) => /frenzy/i.test(s))).toEqual([]);
   });
 });

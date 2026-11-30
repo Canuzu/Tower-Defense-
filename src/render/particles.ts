@@ -30,6 +30,38 @@ export const enum PK {
   Rays,
   /** twinkling glitter left on the ground */
   Glitter,
+  /** small shape from glyph() (`variant`: heart, note, leaf, pixel), spinning with `rot` */
+  Glyph,
+}
+
+/** Glyph shapes for PK.Glyph and the auras: 0 heart, 1 music note, 2 leaf, 3 pixel. */
+export const enum GL {
+  Heart = 0,
+  Note = 1,
+  Leaf = 2,
+  Pixel = 3,
+}
+
+/** Fills glyph `v` of radius `s` centred on the origin (current transform). */
+export function glyph(ctx: CanvasRenderingContext2D, v: number, s: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  if (v === GL.Heart) {
+    ctx.moveTo(0, s * 0.9);
+    ctx.bezierCurveTo(-s * 1.3, -s * 0.1, -s * 0.6, -s * 1.1, 0, -s * 0.35);
+    ctx.bezierCurveTo(s * 0.6, -s * 1.1, s * 1.3, -s * 0.1, 0, s * 0.9);
+  } else if (v === GL.Note) {
+    ctx.ellipse(-s * 0.3, s * 0.55, s * 0.45, s * 0.33, -0.4, 0, Math.PI * 2);
+    ctx.rect(s * 0.05, -s * 0.95, s * 0.18, s * 1.5);
+    ctx.moveTo(s * 0.05, -s * 0.95);
+    ctx.quadraticCurveTo(s * 0.7, -s * 0.7, s * 0.6, -s * 0.15);
+    ctx.quadraticCurveTo(s * 0.45, -s * 0.5, s * 0.23, -s * 0.55);
+  } else if (v === GL.Leaf) {
+    ctx.moveTo(0, -s);
+    ctx.quadraticCurveTo(s * 0.9, 0, 0, s);
+    ctx.quadraticCurveTo(-s * 0.9, 0, 0, -s);
+  } else ctx.rect(-s * 0.6, -s * 0.6, s * 1.2, s * 1.2);
+  ctx.fill();
 }
 
 export interface Particle {
@@ -519,6 +551,15 @@ export class Particles {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size * fx, 0, Math.PI * 2);
           ctx.fill();
+          break;
+        }
+        case PK.Glyph: {
+          ctx.globalAlpha = Math.min(1, t * 2);
+          const c = Math.cos(p.rot) * res;
+          const s = Math.sin(p.rot) * res;
+          ctx.setTransform(c, s, -s, c, p.x * res + tx, p.y * res + ty);
+          glyph(ctx, p.variant, p.size * fx, p.color);
+          ctx.setTransform(res, 0, 0, res, tx, ty);
           break;
         }
         case PK.Bubble: {

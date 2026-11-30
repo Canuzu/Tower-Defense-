@@ -28,6 +28,8 @@ import { dailyFor, todayKey } from '../game/daily';
 import { SYNERGIES } from '../game/synergy';
 import { WIN_SHARDS, COSMETICS, grantWonderLook } from '../game/cosmetics';
 import { lootPage } from './loot';
+import { profilePage, framedAvatar, playerName } from './profile';
+import { TITLE_BY_ID, type LookCtx } from '../game/profileLook';
 import { modesPage } from './modes';
 import { eventPage, timeLeftLabel } from './events';
 import { initGameServices, reportAchievement, reportAllAchievements, reportScore, servicesSupported, showAchievements, showLeaderboards } from '../platform/gameServices';
@@ -431,8 +433,16 @@ export class App {
       typeof evBadge === 'string' ? h('span', { class: 'badge' }, evBadge) : evBadge,
     );
     evBtn.addEventListener('click', this.tap(() => this.openEvent()));
-    const top = h('div', { class: 'menu-top' }, evBtn, badge, gear);
-    if (animate) stagger([evBtn, badge, gear], 'anim-drop', 1);
+    const look = this.profile.look;
+    const me = h(
+      'button',
+      { class: 'profile-chip', type: 'button', title: t('Profile'), 'aria-label': `${t('Profile')}: ${playerName(look)}` },
+      framedAvatar(look.avatar, look.frame),
+      h('span', { class: 'pc-text' }, h('b', { class: 't-outline' }, playerName(look)), h('small', null, t(TITLE_BY_ID[look.title]?.name ?? 'Rookie Bandit'))),
+    );
+    me.addEventListener('click', this.tap(() => this.openProfile()));
+    const top = h('div', { class: 'menu-top' }, me, evBtn, badge, gear);
+    if (animate) stagger([me, evBtn, badge, gear], 'anim-drop', 1);
     return top;
   }
 
@@ -1017,6 +1027,33 @@ export class App {
     );
   }
 
+  /** What the profile looks (avatar, frame, title) are unlocked by. */
+  private lookCtx(): LookCtx {
+    const p = this.profile;
+    const st = p.stats;
+    return {
+      level: this.devUnlock ? 999 : this.level,
+      seenBosses: p.seenBosses,
+      framesOwned: p.look.frames,
+      stats: {
+        wins: st.wins,
+        pops: st.pops,
+        bosses: st.bossesPopped,
+        golden: st.golden ?? 0,
+        bestRound: st.bestRound,
+        stars: totalStars(p.campaign),
+        achievements: Object.keys(p.achievements).length,
+        looks: p.cosmetics.owned.length,
+        wonders: p.look.wonders,
+        games: st.games,
+      },
+    };
+  }
+
+  private openProfile() {
+    this.openPage((close) => profilePage({ profile: this.profile, ctx: () => this.lookCtx(), onBack: close }));
+  }
+
   private openAchievements() {
     this.claimAchievements(null);
     this.openPage((close) => achievementsPage(this.profile, this.game, close));
@@ -1142,6 +1179,7 @@ export class App {
       if (!g.sandbox && g.roundSnapshot && !g.config.challenge) saveGame(g.roundSnapshot);
     });
     g.events.on('wonderPopped', () => {
+      this.profile.look.wonders++;
       const look = grantWonderLook(this.profile.cosmetics);
       saveProfile(this.profile);
       this.hud?.wonderReward(look ? t(look.name) : null);

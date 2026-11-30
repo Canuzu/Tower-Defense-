@@ -5,6 +5,7 @@ import type { HeroId } from '../game/heroes';
 import type { EventState } from '../game/events';
 import { mirrorToNative } from './durable';
 import { defaultCosmetics, migrateCosmetics, type CosmeticsState } from '../game/cosmetics';
+import { defaultLook, sanitizeLook, type ProfileLook } from '../game/profileLook';
 
 export interface Settings {
   sfx: number;
@@ -75,6 +76,8 @@ export interface Profile {
   bestRounds: Record<string, Partial<Record<Difficulty, number>>>;
   /** star loot: shards, bought looks and what each bandit type wears */
   cosmetics: CosmeticsState;
+  /** avatar, frame, title and name on the profile card (see game/profileLook.ts) */
+  look: ProfileLook;
   /** last save (ms): the cloud merge takes spendable things from the newer copy */
   updatedAt?: number;
 }
@@ -108,6 +111,7 @@ export const defaultProfile = (): Profile => ({
   revealed: 1,
   bestRounds: {},
   cosmetics: defaultCosmetics(),
+  look: defaultLook(),
 });
 
 function read<T>(key: string): T | null {
@@ -159,6 +163,7 @@ export function loadProfile(): Profile {
     revealed: p.revealed ?? levelFromXp(p.xp ?? 0).level,
     bestRounds: p.bestRounds ?? {},
     cosmetics: migrateCosmetics({ ...defaultCosmetics(), ...p.cosmetics }),
+    look: sanitizeLook(p.look),
   };
 }
 

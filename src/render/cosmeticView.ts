@@ -4,7 +4,7 @@
  */
 import { COSMETIC_BY_ID } from '../game/cosmetics';
 import { TAU, rand } from '../core/math';
-import { PK, glowSprite, type Particles } from './particles';
+import { PK, GL, glyph, glowSprite, type Particles } from './particles';
 import { star } from './draw';
 
 /** One frame of a shot's throw trail. */
@@ -40,6 +40,28 @@ export function trailFx(P: Particles, x: number, y: number, id: string) {
     case 'lightning':
       if (r < 0.7) P.spawn(PK.Spark, x, y, { life: 0.18, size: 7, color: r < 0.35 ? c.color : c.color2, vx: rand(-90, 90), vy: rand(-90, 90) });
       if (r < 0.15) P.spawn(PK.Flash, x, y, { life: 0.12, size: 9, size2: 2, color: c.color });
+      break;
+    case 'heartrail':
+      if (r < 0.4) P.spawn(PK.Glyph, x + rand(-4, 4), y + rand(-4, 4), { life: 0.7, size: 4 + Math.random() * 2, color: r < 0.2 ? c.color : c.color2, vy: -16, vr: rand(-2, 2), rot: rand(-0.4, 0.4), variant: GL.Heart });
+      break;
+    case 'leaftrail': {
+      const cols = ['#ff9a2b', '#ffd166', '#e0532b', '#a3c94a'];
+      if (r < 0.4) P.spawn(PK.Glyph, x, y, { life: 0.8, size: 4.5, color: cols[(Math.random() * cols.length) | 0], vx: rand(-25, 25), vy: rand(-10, 20), gravity: 40, vr: rand(-6, 6), variant: GL.Leaf });
+      break;
+    }
+    case 'notetrail':
+      if (r < 0.3) P.spawn(PK.Glyph, x + rand(-4, 4), y + rand(-4, 4), { life: 0.8, size: 5, color: r < 0.15 ? c.color : c.color2, vy: -22, vr: rand(-1, 1), rot: rand(-0.3, 0.3), variant: GL.Note });
+      break;
+    case 'smoke':
+      if (r < 0.5) P.spawn(PK.Smoke, x + rand(-3, 3), y + rand(-3, 3), { life: 0.55, size: 4, size2: 9, color: r < 0.25 ? c.color : c.color2, vy: -8 });
+      break;
+    case 'rainbowtrail': {
+      const cols = ['#ff4d4d', '#ffb02e', '#ffe34d', '#4ddb6a', '#3fb2ff', '#a46bff'];
+      P.spawn(PK.Flash, x, y, { life: 0.3, size: 6, size2: 1, color: cols[Math.floor(performance.now() / 60) % cols.length] });
+      break;
+    }
+    case 'pixels':
+      if (r < 0.55) P.spawn(PK.Glyph, x + rand(-5, 5), y + rand(-5, 5), { life: 0.5, size: 2.5 + Math.random() * 2, color: r < 0.28 ? c.color : c.color2, rot: 0, variant: GL.Pixel });
       break;
     case 'crystals':
       if (r < 0.45) P.spawn(PK.Star, x + rand(-5, 5), y + rand(-5, 5), { life: 0.6, size: 3 + Math.random() * 3, color: r < 0.25 ? c.color : c.color2, vr: rand(-6, 6), vy: 12 });
@@ -204,6 +226,74 @@ export function drawAura(ctx: CanvasRenderingContext2D, P: Particles, x: number,
           ctx.arc(x + Math.cos(a) * r * rr, y + Math.sin(a) * ry * rr, 2.6 - f * 1.2, 0, TAU);
           ctx.fill();
         }
+      }
+      break;
+    }
+    case 'hearts':
+    case 'leaves':
+    case 'notes':
+    case 'moons': {
+      // things orbiting the body, bobbing as they go
+      const v = id === 'hearts' ? GL.Heart : id === 'leaves' ? GL.Leaf : GL.Note;
+      const n = id === 'moons' ? 3 : 6;
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + (still ? 0.4 : t * (id === 'leaves' ? 1.3 : 0.9));
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * ry + (still ? 0 : Math.sin(t * 3 + i) * 3);
+        ctx.globalAlpha = 0.95;
+        ctx.save();
+        ctx.translate(px, py);
+        if (id === 'moons') {
+          ctx.fillStyle = c.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, 6, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = c.color2;
+          ctx.beginPath();
+          ctx.arc(-1.8, -1.6, 2.2, 0, TAU);
+          ctx.arc(2.2, 1.6, 1.3, 0, TAU);
+          ctx.fill();
+        } else {
+          ctx.rotate(id === 'leaves' ? a * 2 : Math.sin(t * 2 + i) * 0.3);
+          ctx.strokeStyle = 'rgba(30,15,40,0.7)';
+          glyph(ctx, v, 6, i % 2 ? c.color : c.color2);
+        }
+        ctx.restore();
+      }
+      if (spawn && id === 'hearts' && Math.random() < 0.05) P.spawn(PK.Glyph, x + rand(-r, r), y, { vy: -25, life: 0.8, size: 3.5, color: c.color, rot: 0, variant: GL.Heart });
+      break;
+    }
+    case 'bubbleaura': {
+      ctx.globalAlpha = 0.35;
+      ctx.drawImage(glowSprite(c.color), x - r, y - ry * 1.3, r * 2, ry * 2.6);
+      if (spawn && Math.random() < 0.18) P.spawn(PK.Bubble, x + rand(-r, r), y + ry * 0.8, { vy: -30, life: 1, size: 2.5 + Math.random() * 3, color: c.color2 });
+      break;
+    }
+    case 'storm': {
+      ctx.globalAlpha = 0.5 + (still ? 0 : Math.random() * 0.3);
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, ry, 0, 0, TAU);
+      ctx.stroke();
+      if (!still) {
+        // a jagged bolt jumping across the ring now and then
+        const a0 = Math.floor(t * 6) * 2.4;
+        ctx.strokeStyle = c.color2;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let k = 0; k <= 6; k++) {
+          const a = a0 + k * 0.35;
+          const rr = 1 + (k % 2 ? 0.18 : -0.12);
+          if (k === 0) ctx.moveTo(x + Math.cos(a) * r * rr, y + Math.sin(a) * ry * rr);
+          else ctx.lineTo(x + Math.cos(a) * r * rr, y + Math.sin(a) * ry * rr);
+        }
+        ctx.stroke();
+      }
+      if (spawn && Math.random() < 0.12) {
+        const a = Math.random() * TAU;
+        P.spawn(PK.Spark, x + Math.cos(a) * r, y + Math.sin(a) * ry, { life: 0.2, size: 6, color: c.color2, vx: rand(-60, 60), vy: rand(-60, 60) });
       }
       break;
     }

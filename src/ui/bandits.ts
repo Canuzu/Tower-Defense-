@@ -15,7 +15,7 @@ import { h, clear } from './dom';
 import { t } from '../i18n';
 import { softHyphens } from '../i18n/hyphen';
 import { roleGroups, roleCls, roleChip, roleIcon, roleName, towerRoleCls, TOWERS_BY_ROLE, type RoleKey } from './roles';
-import { uiIcon, img, btn, page, bar, stagger, PAGE_STAGGER, countUp, bump, fmt, dec, fitText, towerPortraitUrl, heroPortraitUrl, watchScroll, confetti, newPill } from './kit';
+import { uiIcon, img, btn, page, bar, stagger, PAGE_STAGGER, countUp, bump, fmt, dec, fitText, towerPortraitUrl, heroPortraitUrl, watchScroll, confetti, newPill, reducedMotion } from './kit';
 
 export type BanditSel = { kind: 'tower'; id: TowerId } | { kind: 'hero'; id: HeroId };
 
@@ -366,13 +366,32 @@ export function banditsPage(ctx: BanditsCtx, opts: BanditsOpts = {}): HTMLElemen
     const newLook = !!fresh && fresh.tier >= 3 && look[fresh.path] === fresh.tier;
 
     // header: portrait, name, stats, XP box
+    const bigImg = img(towerPortraitUrl(id, look), 'bd-big-img', t(def.name));
+    const previewTag = h('button', { class: 'bd-preview-tag', type: 'button', title: t('Back to the current look'), 'aria-label': t('Back to the current look') }, h('span', null, t('Preview')), h('b', null, '✕'));
     const portrait = h(
       'div',
       { class: `bd-big ${roleCls(def.role)}` + (newLook ? ' bd-newlook' : '') },
       h('div', { class: 'rays' }),
-      img(towerPortraitUrl(id, look), 'bd-big-img', t(def.name)),
+      bigImg,
       h('b', { class: 'bd-lv' }, String(prog.level)),
+      previewTag,
     );
+    // tapping a skill card shows the raccoon in that skill's look; tapping it again (or the tag) returns
+    let previewKey = '';
+    const showLook = (tiers: number[] | null, key = '') => {
+      previewKey = key;
+      bigImg.src = towerPortraitUrl(id, tiers ?? look);
+      portrait.classList.toggle('previewing', !!tiers);
+      portrait.classList.remove('bd-newlook', 'bd-swap');
+      void portrait.offsetWidth;
+      portrait.classList.add('bd-swap');
+      for (const c of detail.querySelectorAll('.bd-tier.previewed')) c.classList.remove('previewed');
+    };
+    previewTag.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.play('close');
+      showLook(null);
+    });
     // unspent XP: a pill in the name row on phones, the box with the level bar when there is room
     const xpPillNum = h('b', null, fmt(fresh ? fresh.xpFrom : xp));
     const xpPill = h('span', { class: 'bd-xp-pill', title: t('XP to spend') }, uiIcon('xp', '⭐'), xpPillNum, h('small', { class: 'long' }, t('XP to spend')), h('small', { class: 'short' }, 'XP'));
@@ -496,6 +515,23 @@ export function banditsPage(ctx: BanditsCtx, opts: BanditsOpts = {}): HTMLElemen
           card.classList.add('bd-fresh');
           card.append(h('div', { class: 'bd-burst', 'aria-hidden': 'true' }, ...Array.from({ length: 10 }, (_, i) => h('i', { style: `--a:${i * 36}deg;--dd:${(i % 3) * 40}ms` }))));
         } else if (fresh && fresh.path === pi && fresh.tier + 1 === tier) card.classList.add('bd-arrive');
+        card.classList.add('previewable');
+        card.addEventListener('click', (e) => {
+          if ((e.target as HTMLElement).closest('.bd-unlock')) return;
+          const key = `${pi}:${tier}`;
+          if (previewKey === key) {
+            audio.play('close');
+            showLook(null);
+            return;
+          }
+          audio.play('tab');
+          showLook(tiersAt(pi, tier), key);
+          card.classList.add('previewed');
+          // phones: the portrait sits above the cards, bring it into view
+          const pr = portrait.getBoundingClientRect();
+          const dr = detail.getBoundingClientRect();
+          if (pr.top < dr.top) detail.scrollBy({ top: pr.top - dr.top - 8, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        });
         cards[pi].push(card);
         tiersEl.append(card);
       }

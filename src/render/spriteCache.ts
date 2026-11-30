@@ -22,24 +22,58 @@ export const enum SV {
   SkinLava = 7,
   SkinShadow = 8,
   SkinGold = 9,
+  SkinMint = 10,
+  SkinOcean = 11,
+  SkinRuby = 12,
+  SkinEmerald = 13,
+  SkinChrome = 14,
+  SkinMidnight = 15,
+  SkinSunset = 16,
+  SkinRainbow = 17,
+  SkinGalaxy = 18,
 }
-const VARIANTS = 10;
+const VARIANTS = 19;
 
 /** Coat id (cosmetics.ts) -> sprite variant. */
-export const SKIN_VARIANT: Record<string, SV> = { candy: SV.SkinCandy, neon: SV.SkinNeon, frost: SV.SkinFrost, lava: SV.SkinLava, shadow: SV.SkinShadow, gold: SV.SkinGold };
+export const SKIN_VARIANT: Record<string, SV> = {
+  candy: SV.SkinCandy,
+  neon: SV.SkinNeon,
+  frost: SV.SkinFrost,
+  lava: SV.SkinLava,
+  shadow: SV.SkinShadow,
+  gold: SV.SkinGold,
+  mint: SV.SkinMint,
+  ocean: SV.SkinOcean,
+  ruby: SV.SkinRuby,
+  emerald: SV.SkinEmerald,
+  chrome: SV.SkinChrome,
+  midnight: SV.SkinMidnight,
+  sunset: SV.SkinSunset,
+  rainbowfur: SV.SkinRainbow,
+  galaxyfur: SV.SkinGalaxy,
+};
 
 /**
  * Coat recipes: a 'color' blend gives every pixel the coat's hue and saturation (keeping the
  * painted light and shade), then an optional second layer adds shine or depth. The sprite's own
  * alpha is restored at the end, so nothing spills outside the silhouette.
  */
-const SKIN_RECIPE: Partial<Record<SV, { color: string; alpha: number; op2?: GlobalCompositeOperation; color2?: string; alpha2?: number }>> = {
+const SKIN_RECIPE: Partial<Record<SV, { color: string; alpha: number; op2?: GlobalCompositeOperation; color2?: string; alpha2?: number; grad?: string[] }>> = {
   [SV.SkinCandy]: { color: '#ff6fc0', alpha: 0.85, op2: 'screen', color2: '#5a2a44', alpha2: 0.45 },
   [SV.SkinNeon]: { color: '#e040ff', alpha: 0.9, op2: 'screen', color2: '#2a0a50', alpha2: 0.55 },
   [SV.SkinFrost]: { color: '#8fdcff', alpha: 0.9, op2: 'screen', color2: '#4a6a88', alpha2: 0.55 },
   [SV.SkinLava]: { color: '#ff4d0a', alpha: 0.9, op2: 'overlay', color2: '#ffb000', alpha2: 0.45 },
   [SV.SkinShadow]: { color: '#5a40b0', alpha: 0.85, op2: 'multiply', color2: '#6c5fa8', alpha2: 0.8 },
   [SV.SkinGold]: { color: '#e8a800', alpha: 1, op2: 'overlay', color2: '#fff0a0', alpha2: 0.5 },
+  [SV.SkinMint]: { color: '#3fe0a8', alpha: 0.85, op2: 'screen', color2: '#1f5a48', alpha2: 0.4 },
+  [SV.SkinOcean]: { color: '#2f7bff', alpha: 0.9, op2: 'screen', color2: '#102a5a', alpha2: 0.45 },
+  [SV.SkinRuby]: { color: '#e0193f', alpha: 0.95, op2: 'overlay', color2: '#ff9ab0', alpha2: 0.35 },
+  [SV.SkinEmerald]: { color: '#12b05a', alpha: 0.95, op2: 'overlay', color2: '#b8ffd6', alpha2: 0.35 },
+  [SV.SkinChrome]: { color: '#9aa8bc', alpha: 1, op2: 'overlay', color2: '#ffffff', alpha2: 0.55 },
+  [SV.SkinMidnight]: { color: '#2233aa', alpha: 0.95, op2: 'multiply', color2: '#8090ff', alpha2: 0.7 },
+  [SV.SkinSunset]: { color: '#ff8a2b', alpha: 0.95, op2: 'screen', color2: '#401030', alpha2: 0.35, grad: ['#ffcf3a', '#ff7a2b', '#ff3f8e'] },
+  [SV.SkinRainbow]: { color: '#ff5fb7', alpha: 0.9, op2: 'screen', color2: '#202040', alpha2: 0.35, grad: ['#ff4d4d', '#ffb02e', '#ffe34d', '#4ddb6a', '#3fb2ff', '#a46bff'] },
+  [SV.SkinGalaxy]: { color: '#6a3bff', alpha: 0.95, op2: 'screen', color2: '#1a0a40', alpha2: 0.4, grad: ['#2a1a8f', '#6a3bff', '#ff6ad5', '#3fb2ff'] },
 };
 const STEPS = 6; // buckets per octave
 const MAX_BUCKET = 12 * STEPS; // 4096 px
@@ -118,8 +152,26 @@ function variant(base: HTMLCanvasElement, v: SV): HTMLCanvasElement {
     ctx.drawImage(base, 0, 0);
     ctx.globalCompositeOperation = 'color';
     ctx.globalAlpha = r.alpha;
-    ctx.fillStyle = r.color;
+    if (r.grad) {
+      // multi-colour coats run diagonally across the raccoon
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      r.grad.forEach((c, i) => g.addColorStop(i / (r.grad!.length - 1), c));
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = r.color;
     ctx.fillRect(0, 0, w, h);
+    if (v === SV.SkinGalaxy) {
+      // a sprinkle of stars (fixed pattern so every frame matches)
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#ffffff';
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const n = Math.round((w * h) / 900);
+      for (let i = 0; i < n; i++) {
+        const s = Math.max(1, (w / 160) * (0.5 + rnd()));
+        ctx.fillRect(rnd() * w, rnd() * h, s, s);
+      }
+    }
     if (r.op2) {
       ctx.globalCompositeOperation = r.op2;
       ctx.globalAlpha = r.alpha2 ?? 0.5;
