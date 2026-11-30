@@ -574,6 +574,12 @@ export class Hud {
         }
         haptic('heavy');
       }),
+      g.events.on('mapEvent', ({ phase, def }) => {
+        if (phase === 'warn') {
+          this.stage.show({ kind: 'unlock', text: tr(def.name).toUpperCase(), sub: tr(def.desc), color: def.good ? 'gold' : 'red', icon: uiIcon(def.good ? 'star' : 'fast', def.good ? '✨' : '⚠') });
+          haptic('medium');
+        } else if (phase === 'start') haptic('heavy');
+      }),
       g.events.on('hint', (text) => {
         if (this.tutorialStep >= 0 && this.tutorialStep < 2 && g.round === 1) return;
         this.tips.show({ text: tr(text), ms: 3800 });

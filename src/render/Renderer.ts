@@ -7,6 +7,7 @@ import { HEROES, type HeroId } from '../game/heroes';
 import type { TowerId, OrbitAttack } from '../game/towerTypes';
 import type { GloopId } from '../game/gloops';
 import { SYNERGIES } from '../game/synergy';
+import { EVENT_DELAY } from '../game/mapEvents';
 import { TAU, rand, shade } from '../core/math';
 import { renderMap, renderPaintedMap, depthPassProcedural, mapDepth, BLEED, BLEED_Y, THEMES } from './mapArt';
 import { gloopSprite, iceSprite, clearGloopCache } from './gloopArt';
@@ -358,6 +359,91 @@ export class Renderer {
     this.bars = c.bars ? Math.max(this.bars, k) : Math.max(0, this.bars - dt * 4);
   }
 
+  /**
+   * Living map event: during the announcement the zone's track glows and its outline pulses; once
+   * it runs the track in the zone is tinted with a flowing dash and themed particles rise from it
+   * (rally events light the ground around the crystal instead).
+   */
+  private drawMapEvent(ctx: CanvasRenderingContext2D, g: Game) {
+    const m = g.mapEvent!;
+    const def = m.def;
+    const warn = !m.active;
+    const left = def.duration + EVENT_DELAY - m.t;
+    const fade = warn ? 0.55 + Math.sin(this.time * 9) * 0.25 : Math.min(1, left / 1.2, (m.t - EVENT_DELAY) / 0.4 + 0.3);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const z of def.zones) {
+      // soft glow on the ground of the whole zone
+      const grad = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.r);
+      const core = def.kind === 'rally' ? (warn ? '40' : '80') : warn ? '30' : '55';
+      grad.addColorStop(0, def.color + core);
+      grad.addColorStop(0.75, def.color + (warn ? '20' : '38'));
+      grad.addColorStop(1, def.color + '00');
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.r, 0, TAU);
+      ctx.fill();
+      if (def.kind !== 'rally') {
+        // the track inside the zone
+        ctx.strokeStyle = def.color;
+        ctx.lineWidth = g.map.pathWidth * 0.92;
+        ctx.globalAlpha = (warn ? 0.4 : 0.62) * fade;
+        for (const p of g.paths) this.strokePathIn(ctx, p, z);
+        if (!warn) {
+          ctx.globalAlpha = 0.75 * fade;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 5;
+          ctx.setLineDash([16, 22]);
+          ctx.lineDashOffset = -this.time * (def.kind === 'fast' ? 140 : def.kind === 'slow' ? 25 : 60);
+          for (const p of g.paths) this.strokePathIn(ctx, p, z);
+          ctx.setLineDash([]);
+        }
+      }
+      // the zone outline
+      ctx.globalAlpha = (warn ? 1 : 0.6) * fade;
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = warn ? 6 : 3.5;
+      ctx.setLineDash([18, 12]);
+      ctx.lineDashOffset = this.time * 20;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, z.r, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // themed particles while it runs
+      if (!warn && !this.reducedEffects && Math.random() < this.dt * 14) {
+        const a = rand(0, TAU);
+        const d = Math.sqrt(Math.random()) * z.r;
+        const x = z.x + Math.cos(a) * d;
+        const y = z.y + Math.sin(a) * d;
+        if (def.kind === 'burn') this.particles.spawn(PK.Flame, x, y, { life: 0.7, size: 14, color: '#ff7a2f', vy: -40 });
+        else if (def.kind === 'freeze') this.particles.spawn(PK.Snow, x, y, { life: 1.1, size: 6, color: '#e8fbff', vy: -14 });
+        else if (def.kind === 'push') this.particles.spawn(PK.Bubble, x, y, { life: 0.9, size: 8, color: '#bfe8ff', vy: -20 });
+        else if (def.kind === 'slow') this.particles.spawn(PK.Drop, x, y - 120, { life: 0.5, size: 4, color: '#bfe1ff', vy: 260 });
+        else this.particles.spawn(PK.Spark, x, y, { life: 0.6, size: 7, color: def.kind === 'rally' ? '#e9c6ff' : '#ffd1ec', vy: -50 });
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Strokes the parts of path `p` that lie inside circle `z`. */
+  private strokePathIn(ctx: CanvasRenderingContext2D, p: Game['paths'][number], z: { x: number; y: number; r: number }) {
+    const r2 = z.r * z.r;
+    let open = false;
+    ctx.beginPath();
+    for (let i = 0; i < p.count; i += 2) {
+      const dx = p.xs[i] - z.x;
+      const dy = p.ys[i] - z.y;
+      if (dx * dx + dy * dy <= r2) {
+        if (open) ctx.lineTo(p.xs[i], p.ys[i]);
+        else ctx.moveTo(p.xs[i], p.ys[i]);
+        open = true;
+      } else open = false;
+    }
+    ctx.stroke();
+  }
+
   /** Tutorial drop marker: a soft gold disc with a pulsing ring and an expanding ripple. */
   private drawHintSpot(ctx: CanvasRenderingContext2D, h: { x: number; y: number; r: number }) {
     const k = (this.time * 0.9) % 1;
@@ -607,6 +693,7 @@ export class Renderer {
     }
     this.particles.drawGround(ctx);
     if (this.hintSpot) this.drawHintSpot(ctx, this.hintSpot);
+    if (g.mapEvent) this.drawMapEvent(ctx, g);
 
     // runners (ghost raccoons skimming the track)
     for (const r of g.runners) {

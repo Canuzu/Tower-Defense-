@@ -15,6 +15,7 @@ Die Soundeffekte sind kleine Samples aus den freien CC0-Paketen von Kenney (kenn
 | **Karten** | 6 Karten (Anfänger bis Experte): Waschbärwiese, Kristallmine, Frostsee, Schrottschmiede, Zuckergasse und Zwillingsflüsse mit 2 Pfaden |
 | **Modi** | Easy, Medium, Hard, Champion (1 Leben) und Sandbox |
 | **Innovation** | ⚡ **Bonds**: 12 Turm-Paare verstärken sich gegenseitig, wenn sie nah beieinander stehen (mit Vorschau beim Platzieren). 🔥 **RASEREI-Leiste** (englisch „FRENZY“): Zerschmetterte Sterne laden den Balken, dann gibt es 10 s lang +50 % Angriffstempo. **Combo-Zähler** mit Bonusgeld. |
+| **Lebendige Karten** | Jede 5. Runde löst jede Karte ihr eigenes Ereignis aus (angekündigt, dann einige Sekunden aktiv): Sommerregen (Matsch bremst), Kristallresonanz (Banditen im Schein schneller), Eisbruch (Sterne frieren kurz ein), Lava-Ausbruch (Schaden auf dem Weg), Zuckerrausch (Sterne rasen, Herausforderung), Flutwelle (spült Sterne zurück). Daten in `src/game/mapEvents.ts`. |
 | **Fähigkeiten** | 17 aktive Fähigkeiten (Schrottnado, Kernschmelze, Absoluter Nullpunkt, Supersturm, Drohnenangriff, Supernova …) |
 | **Wirtschaft** | Schätze zum Antippen (der Sammler buddelt sie aus), Bank mit Zinsen, Flohmarkt, Rabatt-Auren |
 | **Meta** | Spieler-Level & XP, Freischaltungen, Medaillen pro Karte/Schwierigkeit, 🧠 **Banditen-Weisheit** (20 dauerhafte Perks), 🏅 **23 Erfolge**, 📅 **tägliche Herausforderung**, 📖 Sternenatlas, Autosave, „Runde wiederholen“ |

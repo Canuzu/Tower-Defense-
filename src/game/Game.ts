@@ -3,6 +3,7 @@ import type { UpgradeLimits } from './progression';
 import { SpatialGrid } from '../core/spatial';
 import { TAU, clamp, dist2, rand } from '../core/math';
 import { Path } from './path';
+import { MAP_EVENTS, EVENT_DELAY, isEventRound, inZones, burnDps, type MapEventDef } from './mapEvents';
 import { MAP_BY_ID, WORLD_H, WORLD_W, type MapDef } from './maps';
 import { BASE_SPEED, GLOOPS, rbe, regrowParent, type GloopId } from './gloops';
 import { DIFFICULTIES, type Difficulty, type DifficultyDef, type DamageType, type StatusApply, type TargetPriority } from './types';
@@ -35,6 +36,8 @@ export interface GameEvents extends Record<string, unknown> {
   combo: number;
   towersChanged: void;
   lifeLost: number;
+  /** living map event: announced at the round start, then starts and ends */
+  mapEvent: { phase: 'warn' | 'start' | 'end'; def: MapEventDef };
 }
 
 export interface ChallengeDef {
@@ -174,6 +177,10 @@ export class Game {
   round: number;
   roundActive = false;
   roundTime = 0;
+  /** living map event of this round: `t` counts from the announcement (effect from EVENT_DELAY) */
+  mapEvent: { def: MapEventDef; t: number; active: boolean } | null = null;
+  /** stars a one-shot event (freeze / push) already caught */
+  private eventHit = new WeakSet<Enemy>();
   private spawnQueue: SpawnItem[] = [];
   private spawnCounter = 0;
   time = 0;
@@ -697,6 +704,12 @@ export class Game {
     this.roundActive = true;
     this.roundTime = 0;
     this.autoStartTimer = -1;
+    const ev = MAP_EVENTS[this.map.id];
+    if (ev && isEventRound(this.round)) {
+      this.mapEvent = { def: ev, t: 0, active: false };
+      this.eventHit = new WeakSet();
+      this.events.emit('mapEvent', { phase: 'warn', def: ev });
+    }
     if (def.hint && !this.hintsShown.has(this.round)) {
       this.hintsShown.add(this.round);
       this.events.emit('hint', def.hint);
@@ -788,6 +801,7 @@ export class Game {
 
   private endRound() {
     this.roundActive = false;
+    this.stopMapEvent();
     const n = this.round;
     // flush income
     for (const t of this.towers) {
@@ -890,6 +904,7 @@ export class Game {
       this.buffTimer = 0.5;
     }
 
+    this.updateMapEvent(dt);
     this.updateEnemies(dt);
     this.rebuildGrid();
     this.updateTowers(dt);
@@ -957,6 +972,68 @@ export class Game {
     return e;
   }
 
+  // ------------------------------------------------------------------------------------------
+  // Living map events
+  // ------------------------------------------------------------------------------------------
+
+  private updateMapEvent(dt: number) {
+    const m = this.mapEvent;
+    if (!m) return;
+    m.t += dt;
+    const def = m.def;
+    if (!m.active) {
+      if (m.t < EVENT_DELAY) return;
+      m.active = true;
+      this.events.emit('mapEvent', { phase: 'start', def });
+      this.fx.sound(def.good ? 'levelup' : 'boss', 0.6);
+      this.fx.shake(3);
+      for (const z of def.zones) this.fx.pulse(z.x, z.y, z.r, def.kind === 'freeze' ? 'frost' : def.kind === 'burn' ? 'quake' : 'nova');
+      if (def.kind === 'rally') {
+        for (const t of this.towers) {
+          if (!inZones(def.zones, t.x, t.y)) continue;
+          t.timed.push({ rateMul: def.mul ?? 1.35, until: this.time + def.duration, source: 'event:' + def.id });
+        }
+        this.buffsDirty = true;
+      }
+    }
+    if (m.t >= EVENT_DELAY + def.duration) {
+      this.stopMapEvent();
+      return;
+    }
+    if (def.kind === 'burn') {
+      const dps = burnDps(def, this.round) * dt;
+      const ctx: HitCtx = { tower: null, hitSet: null, canHitAll: true };
+      for (const e of this.enemies) {
+        if (!e.alive || !inZones(def.zones, e.x, e.y)) continue;
+        this.damageEnemy(e, e.def.boss ? dps * 0.5 : dps, 'normal', ctx, true);
+      }
+    } else if (def.kind === 'freeze' || def.kind === 'push') {
+      for (const e of this.enemies) {
+        if (!e.alive || e.def.boss || this.eventHit.has(e) || !inZones(def.zones, e.x, e.y)) continue;
+        this.eventHit.add(e);
+        if (def.kind === 'freeze') e.freezeT = Math.max(e.freezeT, def.amount ?? 1.2);
+        else e.dist = Math.max(0, e.dist - (def.amount ?? 150));
+      }
+    }
+  }
+
+  private stopMapEvent() {
+    const m = this.mapEvent;
+    if (!m) return;
+    this.mapEvent = null;
+    if (m.active) this.events.emit('mapEvent', { phase: 'end', def: m.def });
+  }
+
+  /** Speed factor a running slow / fast event puts on this star (bosses only feel the fast one). */
+  private eventSpeed(e: Enemy): number {
+    const m = this.mapEvent;
+    if (!m || !m.active) return 1;
+    const k = m.def.kind;
+    if (k !== 'slow' && k !== 'fast') return 1;
+    if (k === 'slow' && e.def.boss) return 1;
+    return inZones(m.def.zones, e.x, e.y) ? m.def.mul ?? 1 : 1;
+  }
+
   private placeEnemy(e: Enemy) {
     const p = this.paths[e.pathIndex];
     const ang = p.sample(e.dist, this.sample);
@@ -1012,7 +1089,7 @@ export class Game {
       }
 
       if (e.freezeT <= 0 && e.stunT <= 0) {
-        const slow = Math.min(e.slowMul, e.auraSlow);
+        const slow = Math.min(e.slowMul, e.auraSlow) * this.eventSpeed(e);
         e.dist += BASE_SPEED * e.def.speed * e.speedMul * slow * dt;
       }
       const path = this.paths[e.pathIndex];

@@ -16,6 +16,7 @@ import { Hud } from './hud';
 import { h, clear } from './dom';
 import { setHaptics, haptic } from './haptics';
 import { playIntro } from './intro';
+import { MAP_EVENTS } from '../game/mapEvents';
 import { loadProfile, saveProfile, loadGame, saveGame, clearGame, latestSave, levelFromXp, wisdomPoints, isNew, markSeen, xpForLevel, type Profile, type SeenKind } from '../save/storage';
 import { PERKS } from '../game/perks';
 import { perksPage, achievementsPage, dailyPage, achievementIcon } from './meta';
@@ -621,7 +622,12 @@ export class App {
       'div',
       { class: 'setup-col' },
       h('div', { class: 'setup-map anim-rise', style: '--i:1' }, img(mapImageSrc(m), '', t(m.name)), h('div', { class: 'mc-tier', style: `--tc:${TIER_COLOR[m.tier]}` }, t(m.tier))),
-      h('p', { class: 'setup-desc anim-rise', style: '--i:2' }, t(m.desc)),
+      h(
+        'p',
+        { class: 'setup-desc anim-rise', style: '--i:2' },
+        t(m.desc),
+        MAP_EVENTS[m.id] ? h('span', { class: 'setup-event' }, ' ', t('Every 5th round: {name}', { name: t(MAP_EVENTS[m.id].name) })) : null,
+      ),
       h('div', { class: 'roster well anim-rise', style: '--i:3' }, h('div', { class: 'roster-head' }, h('span', { class: 't-up' }, t('Bandits')), chip(null, `${unlockedCount}/${TOWER_ORDER.length}`)), roster),
     );
 

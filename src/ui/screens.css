@@ -1010,6 +1010,10 @@ html.reduce-fx .setup-bg > img {
   pointer-events: none;
 }
 
+.setup-event {
+  color: var(--c-gold);
+  font-weight: 800;
+}
 .setup-desc {
   margin: 0;
   color: var(--c-muted);
