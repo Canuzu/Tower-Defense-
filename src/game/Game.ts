@@ -32,9 +32,6 @@ export interface GameEvents extends Record<string, unknown> {
   boss: Enemy;
   hint: string;
   heroLevel: { tower: Tower; level: number };
-  frenzyReady: void;
-  frenzyStart: void;
-  frenzyEnd: void;
   combo: number;
   towersChanged: void;
   lifeLost: number;
@@ -122,7 +119,8 @@ export interface SaveState {
   cash: number;
   lives: number;
   freeplay: boolean;
-  frenzyMeter: number;
+  /** old saves (the Frenzy meter is gone) */
+  frenzyMeter?: number;
   towers: SavedTower[];
   stats: GameStats;
   savedAt: number;
@@ -245,9 +243,6 @@ export class Game {
   /** Bonds whose Duo move was already announced this game */
   private duoSeen = new Set<string>();
 
-  frenzyMeter = 0;
-  frenzyT = 0;
-  frenzyReady = false;
   combo = 0;
   comboLast = -10;
 
@@ -340,14 +335,6 @@ export class Game {
 
   get hero(): Tower | null {
     return this.towers.find((t) => t.isHero) ?? null;
-  }
-
-  get frenzyMax() {
-    return 150 + this.round * 25;
-  }
-
-  get frenzyDuration() {
-    return this.perks.has('frenzy1') ? 13 : 10;
   }
 
   private startingBonus(startRound: number) {
@@ -1051,11 +1038,7 @@ export class Game {
     }
     if (this.projectiles.some((p) => !p.alive)) this.projectiles = this.projectiles.filter((p) => p.alive);
 
-    // frenzy & combo
-    if (this.frenzyT > 0) {
-      this.frenzyT -= dt;
-      if (this.frenzyT <= 0) this.events.emit('frenzyEnd', undefined);
-    }
+    // combo
     if (this.combo > 0 && this.time - this.comboLast > 0.9) {
       if (this.combo >= 25) {
         const bonus = Math.floor(this.combo / 10) * popCashMul(this.round);
@@ -1363,7 +1346,7 @@ export class Game {
   /** Star loot: `n` shards drop at (x, y) (never in sandbox, where everything is free). */
   private dropShards(x: number, y: number, n: number) {
     if (this.sandbox || n <= 0) return;
-    n = Math.round(n * (this.config.challenge?.mods?.shards ?? 1));
+    n = Math.round(n * (this.config.challenge?.mods?.shards ?? 1) * (this.perks.has('magnet') ? 1.15 : 1));
     this.stats.shards = (this.stats.shards ?? 0) + n;
     this.fx.shards(x, y, n);
   }
@@ -1379,30 +1362,12 @@ export class Game {
       this.shardPops -= n * POPS_PER_SHARD;
       this.dropShards(e.x, e.y, n);
     }
-    if (this.roundActive) {
-      this.frenzyMeter += count * (this.perks.has('frenzy2') ? 1.2 : 1);
-      if (!this.frenzyReady && this.frenzyT <= 0 && this.frenzyMeter >= this.frenzyMax) {
-        this.frenzyReady = true;
-        this.frenzyMeter = this.frenzyMax;
-        this.events.emit('frenzyReady', undefined);
-      }
-    }
     if (this.time - this.comboLast <= 0.9) this.combo += count;
     else this.combo = count;
     this.comboLast = this.time;
     void e;
   }
 
-  activateFrenzy(): boolean {
-    if (!this.frenzyReady) return false;
-    this.frenzyReady = false;
-    this.frenzyMeter = 0;
-    this.frenzyT = this.frenzyDuration;
-    this.fx.sound('frenzy');
-    this.fx.shake(6);
-    this.events.emit('frenzyStart', undefined);
-    return true;
-  }
 
   private applyStatus(e: Enemy, st: StatusApply, ctx: HitCtx) {
     if (!e.alive) return;
@@ -1535,7 +1500,6 @@ export class Game {
   // ------------------------------------------------------------------------------------------
 
   private updateTowers(dt: number) {
-    const frenzy = this.frenzyT > 0;
     if (this.roundActive || this.enemies.length) for (const [k, cd] of this.duoCd) if (cd > 0) this.duoCd.set(k, cd - dt);
     for (const t of this.towers) {
       t.fireAnim += dt;
@@ -1543,7 +1507,7 @@ export class Game {
       if (t.timed.length) t.timed = t.timed.filter((b) => b.until > this.time);
       // abilities recharge only while stars are coming (no farming Jackpot / Supply Drop between rounds)
       if (this.roundActive || this.enemies.length) for (const [id, cd] of t.abilityCd) if (cd > 0) t.abilityCd.set(id, cd - dt);
-      const rf = t.rateFactor(this.time, frenzy);
+      const rf = t.rateFactor(this.time);
       for (const a of t.stats.attacks) this.runAttack(t, a, dt, rf);
       // traps lifetime
       if (t.traps.length) {
@@ -2303,12 +2267,17 @@ export class Game {
   // Abilities
   // ------------------------------------------------------------------------------------------
 
+  /** Abilities and Duo moves only fire while a round runs and the game is not paused (Can: no accidental use). */
+  get abilitiesLive(): boolean {
+    return this.roundActive && !this.paused && !this.over;
+  }
+
   abilityReady(t: Tower, id: string): boolean {
     return (t.abilityCd.get(id) ?? 0) <= 0;
   }
 
   useAbility(t: Tower, ab: AbilityDef): boolean {
-    if (!this.abilityReady(t, ab.id) || this.over) return false;
+    if (!this.abilityReady(t, ab.id) || !this.abilitiesLive) return false;
     const p = ab.params;
     const all = () => this.enemies.filter((e) => e.alive);
     const ctx: HitCtx = { tower: t, hitSet: null, canHitAll: true };
@@ -2520,7 +2489,7 @@ export class Game {
 
   /** Fires a Duo move: the pair charges up together, then the effect lands. */
   useDuo(d: DuoPair): boolean {
-    if (!this.duoReady(d) || this.over || !this.towers.includes(d.a) || !this.towers.includes(d.b)) return false;
+    if (!this.duoReady(d) || !this.abilitiesLive || !this.towers.includes(d.a) || !this.towers.includes(d.b)) return false;
     this.duoCd.set(d.key, d.def.cooldown * (this.perks.has('abilities') ? 0.9 : 1));
     d.a.fireAnim = 0;
     d.b.fireAnim = 0;
@@ -2758,7 +2727,6 @@ export class Game {
       cash: this.cash,
       lives: this.lives,
       freeplay: this.freeplay,
-      frenzyMeter: this.frenzyMeter,
       stats: { ...this.stats },
       savedAt: Date.now(),
       perks: this.config.perks,
@@ -2787,7 +2755,6 @@ export class Game {
     g.lives = s.lives;
     g.freeplay = s.freeplay;
     g.won = s.round > g.lastRound;
-    g.frenzyMeter = s.frenzyMeter;
     g.stats = { ...g.stats, ...s.stats };
     for (const st of s.towers) {
       const t =

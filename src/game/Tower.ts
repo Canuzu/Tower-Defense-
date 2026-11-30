@@ -129,10 +129,9 @@ export class Tower {
     }
   }
 
-  rateFactor(now: number, frenzy: boolean): number {
+  rateFactor(now: number): number {
     let m = this.buffs.rateMul;
     for (const tb of this.timed) if (tb.until > now) m *= tb.rateMul;
-    if (frenzy) m *= 1.5;
     return m;
   }
 

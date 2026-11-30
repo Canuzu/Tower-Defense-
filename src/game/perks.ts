@@ -101,10 +101,19 @@ export const PERKS: PerkDef[] = [
   { id: 'hero3', name: 'Veteran', desc: 'Heroes start at level 4.', icon: '🎖️', branch: 'heroes', requires: 'hero2' },
   { id: 'herocost', name: 'Fan Club', desc: 'Heroes cost 15% less.', icon: '💖', branch: 'heroes', requires: 'hero1' },
   // power
-  { id: 'frenzy1', name: 'Hot Streak', desc: '{frenzy} lasts 3 seconds longer.', icon: '🔥', branch: 'power' },
-  { id: 'frenzy2', name: 'Fired Up', desc: 'The {frenzy} meter fills 20% faster.', icon: '⚡', branch: 'power', requires: 'frenzy1' },
+  {
+    id: 'warmup',
+    name: 'Fair Trade',
+    desc: 'Selling a bandit returns 10% more coins.',
+    icon: '🔥',
+    branch: 'power',
+    tower: (_t, s) => {
+      s.sellMul = Math.min(1, s.sellMul + 0.1);
+    },
+  },
+  { id: 'magnet', name: 'Shard Magnet', desc: 'Stars drop 15% more star shards.', icon: '⚡', branch: 'power', requires: 'warmup' },
   { id: 'lives', name: 'Thick Fur', desc: '+15 lives (not in Champion mode).', icon: '❤️', branch: 'power' },
-  { id: 'abilities', name: 'Quick Recharge', desc: 'Abilities recharge 10% faster.', icon: '♻️', branch: 'power', requires: 'frenzy1' },
+  { id: 'abilities', name: 'Quick Recharge', desc: 'Abilities recharge 10% faster.', icon: '♻️', branch: 'power', requires: 'warmup' },
   { id: 'bonds', name: 'Strong Bonds', desc: 'Bond partners can be 20% further apart.', icon: '🔗', branch: 'power', requires: 'lives' },
 ];
 

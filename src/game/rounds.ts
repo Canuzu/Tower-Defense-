@@ -162,11 +162,12 @@ export function getRound(n: number): RoundDef {
 }
 
 /** Health multiplier for boss-class gloops in late freeplay (BTD-style ramping). */
+/** Boss stars have twice their base health (Can, 2026-11-30: "die Boss-Sterne sind etwas zu schwach"). */
+export const BOSS_HP = 2;
+
 export function bossHealthMul(round: number): number {
-  if (round <= 80) return 1;
-  if (round <= 100) return 1 + (round - 80) * 0.02;
-  if (round <= 150) return 1.4 + (round - 100) * 0.05;
-  return 3.9 + (round - 150) * 0.15;
+  const late = round <= 80 ? 1 : round <= 100 ? 1 + (round - 80) * 0.02 : round <= 150 ? 1.4 + (round - 100) * 0.05 : 3.9 + (round - 150) * 0.15;
+  return BOSS_HP * late;
 }
 
 export function speedMul(round: number): number {

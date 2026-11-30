@@ -1,6 +1,6 @@
 /**
- * Star-loot looks drawn on the battlefield and in the loot preview: pedestal rings at a bandit's
- * feet and the particle trails behind its shots (see game/cosmetics.ts).
+ * Star-loot looks drawn on the battlefield and in the loot preview: auras floating behind a
+ * bandit and the particle trails behind its shots (see game/cosmetics.ts).
  */
 import { COSMETIC_BY_ID } from '../game/cosmetics';
 import { TAU, rand } from '../core/math';
@@ -48,13 +48,14 @@ export function trailFx(P: Particles, x: number, y: number, id: string) {
 }
 
 /**
- * Animated pedestal ring at a bandit's feet (ground layer). `r` is the ring's x radius; `spawn`
- * lets it emit particles (off with reduced effects or while paused).
+ * Animated aura behind a bandit's body (drawn before its sprite, so the body covers the front of
+ * the orbit). (x, y) is the body's centre and `r` the orbit's x radius; `spawn` lets it emit
+ * particles (off with reduced effects or while paused). Never a platform under its feet.
  */
-export function drawPedestal(ctx: CanvasRenderingContext2D, P: Particles, x: number, y: number, r: number, id: string, t: number, still: boolean, spawn: boolean) {
+export function drawAura(ctx: CanvasRenderingContext2D, P: Particles, x: number, y: number, r: number, id: string, t: number, still: boolean, spawn: boolean) {
   const c = COSMETIC_BY_ID[id];
   if (!c) return;
-  const ry = r * 0.36;
+  const ry = r * 0.62;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   // soft glow pool

@@ -1,13 +1,13 @@
 /**
  * Star loot (Sternenbeute): shattered stars drop star shards, and shards buy looks for the bandits:
- * a coat (the whole raccoon recoloured as a material), a pedestal (an animated ring at its feet) and
+ * a coat (the whole raccoon recoloured as a material), an aura (a glow with things orbiting behind it) and
  * a throw trail (particles behind its shots). Looks only, never power. A look is bought once and
  * can then be worn by any bandit type; every type keeps its own outfit.
  */
 import type { TowerId } from './towerTypes';
 import type { GloopId } from './gloops';
 
-export type CosmeticSlot = 'skin' | 'pedestal' | 'trail';
+export type CosmeticSlot = 'skin' | 'aura' | 'trail';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export interface CosmeticDef {
@@ -33,13 +33,13 @@ export const COSMETICS: CosmeticDef[] = [
   { id: 'lava', slot: 'skin', name: 'Lava Glow', desc: 'Molten rock with a fiery heart.', rarity: 'epic', price: 320, color: '#ff6a1f', color2: '#ffd166' },
   { id: 'shadow', slot: 'skin', name: 'Shadow Bandit', desc: 'Darker than a new moon.', rarity: 'epic', price: 350, color: '#4b3a78', color2: '#9b8cff' },
   { id: 'gold', slot: 'skin', name: 'Golden Statue', desc: 'Solid gold. The stars will be jealous.', rarity: 'legendary', price: 600, color: '#ffc531', color2: '#fff3a8' },
-  // pedestals
-  { id: 'blossom', slot: 'pedestal', name: 'Flower Ring', desc: 'Petals drift around its feet.', rarity: 'common', price: 80, color: '#ff9ecb', color2: '#fff0f6' },
-  { id: 'starring', slot: 'pedestal', name: 'Star Circle', desc: 'Little stars orbit its feet.', rarity: 'rare', price: 140, color: '#ffe066', color2: '#fff8d6' },
-  { id: 'frostmist', slot: 'pedestal', name: 'Frost Mist', desc: 'A cold mist with drifting snowflakes.', rarity: 'rare', price: 140, color: '#9be7ff', color2: '#ffffff' },
-  { id: 'flames', slot: 'pedestal', name: 'Flame Wreath', desc: 'A ring of dancing flames.', rarity: 'rare', price: 160, color: '#ff7a2f', color2: '#ffd166' },
-  { id: 'goldring', slot: 'pedestal', name: 'Gold Ring', desc: 'A glowing golden halo on the ground.', rarity: 'epic', price: 260, color: '#ffc531', color2: '#fff3a8' },
-  { id: 'rainbow', slot: 'pedestal', name: 'Rainbow Circle', desc: 'A shimmering ring in every colour.', rarity: 'legendary', price: 450, color: '#ff5fb7', color2: '#3fb2ff' },
+  // auras (float behind the bandit, never a platform under it)
+  { id: 'blossom', slot: 'aura', name: 'Petal Aura', desc: 'Petals swirl around it.', rarity: 'common', price: 80, color: '#ff9ecb', color2: '#fff0f6' },
+  { id: 'starring', slot: 'aura', name: 'Star Halo', desc: 'Little stars orbit around it.', rarity: 'rare', price: 140, color: '#ffe066', color2: '#fff8d6' },
+  { id: 'frostmist', slot: 'aura', name: 'Frost Mist', desc: 'A cold mist with drifting snowflakes.', rarity: 'rare', price: 140, color: '#9be7ff', color2: '#ffffff' },
+  { id: 'flames', slot: 'aura', name: 'Flame Aura', desc: 'Dancing flames rise behind it.', rarity: 'rare', price: 160, color: '#ff7a2f', color2: '#ffd166' },
+  { id: 'goldring', slot: 'aura', name: 'Golden Halo', desc: 'A glowing golden halo behind it.', rarity: 'epic', price: 260, color: '#ffc531', color2: '#fff3a8' },
+  { id: 'rainbow', slot: 'aura', name: 'Rainbow Halo', desc: 'A shimmering halo in every colour.', rarity: 'legendary', price: 450, color: '#ff5fb7', color2: '#3fb2ff' },
   // throw trails
   { id: 'stardust', slot: 'trail', name: 'Stardust', desc: 'Shots leave a trail of tiny stars.', rarity: 'common', price: 60, color: '#fff3a8', color2: '#ffe066' },
   { id: 'bubbles', slot: 'trail', name: 'Soap Bubbles', desc: 'Shots leave floating bubbles.', rarity: 'common', price: 60, color: '#bfefff', color2: '#ffffff' },
@@ -48,9 +48,9 @@ export const COSMETICS: CosmeticDef[] = [
   { id: 'confetti', slot: 'trail', name: 'Party Confetti', desc: 'Every shot is a celebration.', rarity: 'rare', price: 160, color: '#ff4d6d', color2: '#4cc9ff' },
   { id: 'comet', slot: 'trail', name: 'Comet Tail', desc: 'Shots glow with a bright comet tail.', rarity: 'epic', price: 280, color: '#c77dff', color2: '#7bdff2' },
   // weekly event exclusives (earned, never sold)
-  { id: 'coinring', slot: 'pedestal', name: 'Coin Circle', desc: 'Gold coins dance around its feet.', rarity: 'legendary', price: 0, color: '#ffc531', color2: '#fff3a8', event: 'goldrush' },
-  { id: 'aurora', slot: 'pedestal', name: 'Northern Lights', desc: 'A shimmering aurora at its feet.', rarity: 'legendary', price: 0, color: '#6ff0d0', color2: '#b07cff', event: 'frostnight' },
-  { id: 'galaxy', slot: 'pedestal', name: 'Galaxy Swirl', desc: 'A tiny galaxy spins under its feet.', rarity: 'legendary', price: 0, color: '#ff5fb7', color2: '#7b8cff', event: 'giants' },
+  { id: 'coinring', slot: 'aura', name: 'Coin Circle', desc: 'Gold coins dance around it.', rarity: 'legendary', price: 0, color: '#ffc531', color2: '#fff3a8', event: 'goldrush' },
+  { id: 'aurora', slot: 'aura', name: 'Northern Lights', desc: 'A shimmering aurora behind it.', rarity: 'legendary', price: 0, color: '#6ff0d0', color2: '#b07cff', event: 'frostnight' },
+  { id: 'galaxy', slot: 'aura', name: 'Galaxy Swirl', desc: 'A tiny galaxy spins behind it.', rarity: 'legendary', price: 0, color: '#ff5fb7', color2: '#7b8cff', event: 'giants' },
   { id: 'meteor', slot: 'trail', name: 'Meteor Fire', desc: 'Shots burn like a falling meteor.', rarity: 'legendary', price: 0, color: '#ff7a2f', color2: '#ffe066', event: 'comets' },
   { id: 'lightning', slot: 'trail', name: 'Lightning Trail', desc: 'Shots crackle with lightning.', rarity: 'legendary', price: 0, color: '#7fe4ff', color2: '#ffffff', event: 'turbo' },
   { id: 'crystals', slot: 'trail', name: 'Crystal Trail', desc: 'Shots leave sparkling star crystals.', rarity: 'legendary', price: 0, color: '#c77dff', color2: '#f2d9ff', event: 'shardstorm' },
@@ -58,7 +58,7 @@ export const COSMETICS: CosmeticDef[] = [
 
 export const COSMETIC_BY_ID: Record<string, CosmeticDef> = Object.fromEntries(COSMETICS.map((c) => [c.id, c]));
 
-export const SLOTS: CosmeticSlot[] = ['skin', 'pedestal', 'trail'];
+export const SLOTS: CosmeticSlot[] = ['skin', 'aura', 'trail'];
 
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#9ad46b', rare: '#3fb2ff', epic: '#c77dff', legendary: '#ffc531' };
 
@@ -72,6 +72,20 @@ export interface CosmeticsState {
 }
 
 export const defaultCosmetics = (): CosmeticsState => ({ shards: 0, owned: [], outfits: {} });
+
+/** Old saves wore pedestals; the same looks are auras now. Unknown ids are dropped. */
+export function migrateCosmetics(s: CosmeticsState): CosmeticsState {
+  s.owned = (s.owned ?? []).filter((id) => COSMETIC_BY_ID[id]);
+  for (const o of Object.values(s.outfits ?? {}) as Record<string, string>[]) {
+    if (!o) continue;
+    if (o.pedestal) {
+      if (!o.aura) o.aura = o.pedestal;
+      delete o.pedestal;
+    }
+    for (const k of Object.keys(o)) if (!COSMETIC_BY_ID[o[k]] || COSMETIC_BY_ID[o[k]].slot !== k) delete o[k];
+  }
+  return s;
+}
 
 /** Buys `id` if affordable and not owned yet. */
 export function buyCosmetic(s: CosmeticsState, id: string): boolean {

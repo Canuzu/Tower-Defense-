@@ -137,10 +137,7 @@ export function makePresentation(r: Renderer): FxSink {
     bossDeath(e: Enemy) {
       // one headline per cascade: the outermost boss names itself, the bosses inside it stay quiet
       if (lastMerged > 0) return;
-      const text = t('{name} SHATTERED!', { name: t(e.def.name).toUpperCase() });
-      // in a game the HUD's centre stage shows it (one message at a time); the menu demo has no HUD
-      if (r.onHeadline) r.onHeadline(text);
-      else r.floatText(e.x, e.y - e.radius, text, '#ffffff', 22);
+      // no headline any more (Can: it covered the screen); the shatter itself carries the moment
       // a beat of slow motion and a camera punch on the shatter (games only, not the menu demo)
       if (r.onHeadline) r.cinematic(e.x, e.y, { zoom: 1.22, inT: 0.2, hold: 0.55, outT: 0.6, slow: 0.2, gap: 2.5 });
       haptic('heavy');

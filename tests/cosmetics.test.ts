@@ -10,7 +10,7 @@ describe('star loot (cosmetics)', () => {
   it('has unique ids, six shop looks per slot with positive prices, plus six event exclusives', () => {
     expect(new Set(COSMETICS.map((c) => c.id)).size).toBe(COSMETICS.length);
     const shop = COSMETICS.filter((c) => !c.event);
-    for (const slot of ['skin', 'pedestal', 'trail']) expect(shop.filter((c) => c.slot === slot).length).toBe(6);
+    for (const slot of ['skin', 'aura', 'trail']) expect(shop.filter((c) => c.slot === slot).length).toBe(6);
     for (const c of shop) expect(c.price).toBeGreaterThan(0);
     expect(COSMETICS.filter((c) => c.event).length).toBe(6);
   });
@@ -23,7 +23,7 @@ describe('star loot (cosmetics)', () => {
     expect(buyCosmetic(s, 'gold')).toBe(true);
     expect(s.shards).toBe(100);
     expect(buyCosmetic(s, 'gold')).toBe(false); // already owned
-    expect(equipCosmetic(s, 'spike', 'pedestal', 'gold')).toBe(false); // wrong slot
+    expect(equipCosmetic(s, 'spike', 'aura', 'gold')).toBe(false); // wrong slot
     expect(equipCosmetic(s, 'spike', 'skin', 'gold')).toBe(true);
     expect(equipCosmetic(s, 'boomer', 'skin', 'gold')).toBe(true);
     expect(s.outfits.spike?.skin).toBe('gold');

@@ -306,7 +306,6 @@ export class App {
       }
       if (audio.music) {
         audio.music.intensity = this.game.roundActive ? (this.game.enemies.some((e) => e.def.boss) ? 2 : 1) : 0;
-        audio.music.frenzy = this.game.frenzyT > 0;
       }
       this.renderer.render(this.game.paused ? 0 : dt);
     }
@@ -1139,9 +1138,6 @@ export class App {
     }
     this.recorded = { pops: g.stats.pops, bosses: g.stats.bossesPopped, golden: g.stats.goldenPopped };
     this.statTimer = 0;
-    g.events.on('frenzyStart', () => {
-      if (!g.sandbox) this.profile.stats.frenzies = (this.profile.stats.frenzies ?? 0) + 1;
-    });
     g.events.on('roundStart', () => {
       if (!g.sandbox && g.roundSnapshot && !g.config.challenge) saveGame(g.roundSnapshot);
     });

@@ -21,7 +21,7 @@ import { t } from '../i18n';
 import { mapArt, mapExtArt, releaseMapExt } from './art';
 import { clearSpriteCache, SV, SKIN_VARIANT } from './spriteCache';
 import { COSMETIC_BY_ID, type Outfit } from '../game/cosmetics';
-import { drawPedestal, trailFx } from './cosmeticView';
+import { drawAura, trailFx } from './cosmeticView';
 import { drawStar, drawStarShadow, pathStarShadow, starSprite, starSize, starCenterY, starScale } from './starView';
 import { towerVis, towerSpriteOf, towerPose, drawTowerSprite, drawTowerShadow, drawTowerRing, towerTop, ghostSprite, restPose, spoolW } from './towerView';
 import { drawProjectileSprite, drawDroneSprite, drawOrbiterSprite, drawRunnerSprite, drawTrapSprite, drawDropSprite, drawCrateSprite, PROJ_TUNING, type Crate } from './projView';
@@ -159,9 +159,6 @@ export class Renderer {
   private vigV: HTMLCanvasElement | null = null;
   private bondFont = '';
   private bondFontScale = 0;
-  private frenzyGrad: CanvasGradient | null = null;
-  private frenzyGradW = 0;
-  private frenzyGradH = 0;
   /** visible area reserved by the UI (css px) */
   insetRight = 0;
   insetTop = 0;
@@ -708,10 +705,6 @@ export class Renderer {
 
     // ground layer: contact shadows, selection rings, bonds, range
     this.drawShadows(ctx, g);
-    for (const tw of g.towers) {
-      const ped = tw.def ? this.outfits[tw.def.id]?.pedestal : undefined;
-      if (ped) drawPedestal(ctx, this.particles, tw.x, tw.y + spoolW(tw.radius) * 0.12, spoolW(tw.radius) * 0.62, ped, this.time, motionOff(), !this.reducedEffects && this.dt > 0);
-    }
     this.drawBonds(ctx, g);
     const sel = this.selected;
     if (sel && g.towers.includes(sel)) {
@@ -775,20 +768,6 @@ export class Renderer {
     // screen-space overlays
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.place.active) this.place.drawUi(ctx);
-    if (g.frenzyT > 0) {
-      // the gradient is built once per screen size; the pulse runs through globalAlpha
-      if (!this.frenzyGrad || this.frenzyGradW !== this.viewW || this.frenzyGradH !== this.viewH) {
-        this.frenzyGradW = this.viewW;
-        this.frenzyGradH = this.viewH;
-        this.frenzyGrad = ctx.createRadialGradient(this.viewW / 2, this.viewH / 2, Math.min(this.viewW, this.viewH) * 0.35, this.viewW / 2, this.viewH / 2, Math.max(this.viewW, this.viewH) * 0.7);
-        this.frenzyGrad.addColorStop(0, 'rgba(255,120,40,0)');
-        this.frenzyGrad.addColorStop(1, 'rgba(255,90,40,1)');
-      }
-      ctx.globalAlpha = 0.18 + Math.sin(this.time * 8) * 0.06;
-      ctx.fillStyle = this.frenzyGrad;
-      ctx.fillRect(0, 0, this.viewW, this.viewH);
-      ctx.globalAlpha = 1;
-    }
     this.drawLeakVignette(ctx, dt);
     this.drawBars(ctx);
   }
@@ -1376,6 +1355,11 @@ export class Renderer {
     const p = towerPose(tw, v, this.dt, this.time, this.game?.time ?? 0);
     const skin = tw.def ? this.outfits[tw.def.id]?.skin : undefined;
     if (skin && p.variant === SV.Normal) p.variant = SKIN_VARIANT[skin] ?? SV.Normal;
+    const aura = tw.def ? this.outfits[tw.def.id]?.aura : undefined;
+    if (aura) {
+      ctx.setTransform(res, 0, 0, res, tx, ty);
+      drawAura(ctx, this.particles, tw.x, tw.y - towerTop(spr, tw.radius) * 0.5 + p.hop, spoolW(tw.radius) * 0.78, aura, this.time, motionOff(), !this.reducedEffects && this.dt > 0);
+    }
     drawTowerSprite(ctx, spr, tw.x, tw.y, tw.radius, p, res, tx, ty);
     if (skin && !this.reducedEffects && this.dt > 0 && Math.random() < 0.04) {
       const c = COSMETIC_BY_ID[skin];

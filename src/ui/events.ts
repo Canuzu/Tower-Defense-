@@ -15,7 +15,7 @@ import { bar, btn, chip, confetti, fmt, img, mapImageSrc, page, reducedMotion, s
 import { Particles } from '../render/particles';
 import { ghostSprite } from '../render/towerView';
 import { scaledSprite, SV } from '../render/spriteCache';
-import { drawPedestal, trailFx } from '../render/cosmeticView';
+import { drawAura, trailFx } from '../render/cosmeticView';
 
 export interface EventOpts {
   profile: Profile;
@@ -129,7 +129,7 @@ export function eventPage(o: EventOpts): HTMLElement {
     h('div', { class: 'event', style: `--ev:${ev.color}` }, card, h('div', { class: 'ev-side' }, h('div', { class: 'mode-sub t-up' }, t('Goals this week')), goals, rewardBox)),
   ]);
 
-  // --- live preview of the exclusive look: the Slinger on its pedestal / a test shot with the trail ---
+  // --- live preview of the exclusive look: the Slinger with the aura / a test shot with the trail ---
   const P = new Particles();
   let last = performance.now();
   let time = 0;
@@ -156,13 +156,13 @@ export function eventPage(o: EventOpts): HTMLElement {
     const bx = look.slot === 'trail' ? cw * 0.28 : cw * 0.5;
     const by = ch * 0.82;
     const size = Math.min(ch * 0.86, cw * 0.7);
-    if (look.slot === 'pedestal') drawPedestal(ctx, P, bx, by, size * 0.36, look.id, time, still, !still);
     P.update(dt);
     P.drawGround(ctx);
     const spr = ghostSprite('tower', 'spike');
     if (spr) {
       const H = size;
       const W = (H * spr.w) / spr.h;
+      if (look.slot === 'aura') drawAura(ctx, P, bx, by - spr.ay * H * 0.5, size * 0.32, look.id, time, still, !still);
       const bob = still ? 0 : Math.sin(time * 2.2) * 2;
       ctx.drawImage(scaledSprite(spr, W * dpr, SV.Normal), bx - spr.ax * W, by - spr.ay * H + bob, W, H);
     }

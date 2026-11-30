@@ -1,6 +1,6 @@
 /**
  * Star Loot page: spend star shards on looks for the bandits. Pick a bandit on the left, see it in
- * the live preview (coat, pedestal and a test shot with its trail), and buy or wear looks on the
+ * the live preview (coat, aura and a test shot with its trail), and buy or wear looks on the
  * right, one tab per slot. Bought looks can be worn by every bandit type.
  */
 import { EVENT_BY_ID } from '../game/events';
@@ -16,10 +16,10 @@ import { page, img, shardIcon, uiIcon, towerPortraitUrl, fmt, bump, confetti, re
 import { Particles, PK } from '../render/particles';
 import { ghostSprite } from '../render/towerView';
 import { scaledSprite, SV, SKIN_VARIANT } from '../render/spriteCache';
-import { drawPedestal, trailFx } from '../render/cosmeticView';
+import { drawAura, trailFx } from '../render/cosmeticView';
 
-const SLOT_NAME: Record<CosmeticSlot, string> = { skin: 'Coats', pedestal: 'Pedestals', trail: 'Trails' };
-const SLOT_ICON: Record<CosmeticSlot, string> = { skin: '🎨', pedestal: '⭕', trail: '✨' };
+const SLOT_NAME: Record<CosmeticSlot, string> = { skin: 'Coats', aura: 'Auras', trail: 'Trails' };
+const SLOT_ICON: Record<CosmeticSlot, string> = { skin: '🎨', aura: '💫', trail: '✨' };
 const RARITY_NAME = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
 
 export interface LootOpts {
@@ -219,7 +219,6 @@ export function lootPage(o: LootOpts): HTMLElement {
     ctx.beginPath();
     ctx.ellipse(bx, by, size * 0.42, size * 0.12, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (outfit.pedestal) drawPedestal(ctx, P, bx, by, size * 0.34, outfit.pedestal, time, still, !still);
     P.update(dt);
     P.drawGround(ctx);
     // the bandit, gently bobbing
@@ -227,6 +226,7 @@ export function lootPage(o: LootOpts): HTMLElement {
     if (spr) {
       const H = size;
       const W = (H * spr.w) / spr.h;
+      if (outfit.aura) drawAura(ctx, P, bx, by - spr.ay * H * 0.5, size * 0.3, outfit.aura, time, still, !still);
       const v = outfit.skin ? SKIN_VARIANT[outfit.skin] ?? SV.Normal : SV.Normal;
       const im = scaledSprite(spr, W * dpr, v);
       const bob = still ? 0 : Math.sin(time * 2.2) * 2;

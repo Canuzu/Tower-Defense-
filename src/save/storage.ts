@@ -4,7 +4,7 @@ import type { Difficulty } from '../game/types';
 import type { HeroId } from '../game/heroes';
 import type { EventState } from '../game/events';
 import { mirrorToNative } from './durable';
-import { defaultCosmetics, type CosmeticsState } from '../game/cosmetics';
+import { defaultCosmetics, migrateCosmetics, type CosmeticsState } from '../game/cosmetics';
 
 export interface Settings {
   sfx: number;
@@ -158,7 +158,7 @@ export function loadProfile(): Profile {
     seenBase: p.seenBase ?? levelFromXp(p.xp ?? 0).level,
     revealed: p.revealed ?? levelFromXp(p.xp ?? 0).level,
     bestRounds: p.bestRounds ?? {},
-    cosmetics: { ...defaultCosmetics(), ...p.cosmetics },
+    cosmetics: migrateCosmetics({ ...defaultCosmetics(), ...p.cosmetics }),
   };
 }
 

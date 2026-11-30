@@ -114,36 +114,6 @@ export function towerIcon(id: ArtId, tiers: readonly number[] = [0, 0, 0], px = 
 
 const lvl = (t: readonly number[]) => Math.max(t[0] ?? 0, t[1] ?? 0, t[2] ?? 0);
 
-function pedestal(ctx: Ctx, r: number, rim: string, tierLevel: number) {
-  // soft shadow
-  ellipse(ctx, 0, r * 0.62, r * 1.35, r * 0.48);
-  ctx.fillStyle = 'rgba(15,10,25,0.3)';
-  ctx.fill();
-  // side
-  ellipse(ctx, 0, r * 0.44, r * 1.18, r * 0.5);
-  fillStroke(ctx, '#7b6a5c', 2.5);
-  // top
-  ellipse(ctx, 0, r * 0.3, r * 1.15, r * 0.46);
-  const g = ctx.createLinearGradient(0, r * -0.1, 0, r * 0.75);
-  g.addColorStop(0, '#d9cbb8');
-  g.addColorStop(1, '#a8957f');
-  fillStroke(ctx, g, 2.5);
-  // coloured rim
-  ellipse(ctx, 0, r * 0.3, r * 0.98, r * 0.36);
-  ctx.strokeStyle = tierLevel >= 5 ? '#ffd23c' : rim;
-  ctx.lineWidth = tierLevel >= 5 ? 3.5 : 2.5;
-  ctx.stroke();
-  if (tierLevel >= 5) {
-    ctx.save();
-    ctx.globalAlpha = 0.35;
-    ellipse(ctx, 0, r * 0.3, r * 1.25, r * 0.55);
-    ctx.strokeStyle = '#fff3a8';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.restore();
-  }
-}
-
 function aura5(ctx: Ctx, r: number, color: string, y = -r * 1.1) {
   ctx.save();
   const g = ctx.createRadialGradient(0, y, r * 0.3, 0, y, r * 2.3);
@@ -168,7 +138,6 @@ function feet(ctx: Ctx, r: number, color: string, spread = 0.42) {
 // ---------------------------------------------------------------------------------------------
 function drawSpike(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#c98a4b', L);
   if (t[0] >= 5) {
     // thornado swirl
     ctx.save();
@@ -341,7 +310,6 @@ function drawSpike(ctx: Ctx, r: number, t: readonly number[]) {
 // ---------------------------------------------------------------------------------------------
 function drawBoomer(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#4b7bff', L);
   if (t[0] >= 5) aura5(ctx, r, '#9dff6a');
   else if (L >= 5) aura5(ctx, r, '#ffd23c');
   const cy = -r * 0.75;
@@ -465,7 +433,6 @@ function drawBoomer(ctx: Ctx, r: number, t: readonly number[]) {
 // ---------------------------------------------------------------------------------------------
 function drawFrost(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#57c8ff', L);
   if (L >= 5) aura5(ctx, r, '#9be7ff');
   const cy = -r * 0.95;
   if (t[1] >= 3) {
@@ -622,7 +589,6 @@ function drawFrost(ctx: Ctx, r: number, t: readonly number[]) {
 // ---------------------------------------------------------------------------------------------
 function drawHoot(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#8e6bd8', L);
   const cy = -r * 0.95;
   if (t[0] >= 5) {
     // eclipse ring
@@ -777,7 +743,6 @@ function drawHoot(ctx: Ctx, r: number, t: readonly number[]) {
 // ---------------------------------------------------------------------------------------------
 function drawEmber(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#ff7a2f', L);
   if (L >= 5) aura5(ctx, r, t[0] >= 5 ? '#ff7a2f' : t[1] >= 5 ? '#7b9cff' : '#7dffb0');
   const cy = -r * 0.85;
   // tails
@@ -927,7 +892,6 @@ function drawEmber(ctx: Ctx, r: number, t: readonly number[]) {
 // ---------------------------------------------------------------------------------------------
 function drawZap(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#46d36b', L);
   if (t[2] >= 4) {
     // lily pad base
     ellipse(ctx, 0, r * 0.25, r * 1.3, r * 0.5);
@@ -1072,7 +1036,6 @@ function drawZap(ctx: Ctx, r: number, t: readonly number[]) {
 // ---------------------------------------------------------------------------------------------
 function drawBuzz(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#ffbf1f', L);
   if (L >= 5) aura5(ctx, r, t[1] >= 5 ? '#b5179e' : '#ffd23c');
   // post
   roundRect(ctx, -r * 0.12, -r * 0.6, r * 0.24, r * 0.9, 3);
@@ -1180,7 +1143,6 @@ export function beeShape(ctx: Ctx, x: number, y: number, s: number, wasp = false
 // ---------------------------------------------------------------------------------------------
 function drawAcorn(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#e0a23a', L);
   // tree behind
   const tree = 1 + t[0] * 0.13;
   ctx.save();
@@ -1317,7 +1279,6 @@ export function acornShape(ctx: Ctx, x: number, y: number, s: number, gold = fal
 // ---------------------------------------------------------------------------------------------
 function drawDojo(ctx: Ctx, r: number, t: readonly number[]) {
   const L = lvl(t);
-  pedestal(ctx, r, '#e63946', L);
   if (L >= 5) aura5(ctx, r, t[2] >= 5 ? '#ffd23c' : '#ffffff');
   // pagoda roof behind
   const roof = t[2] >= 5 ? '#e0a100' : '#c1121f';
@@ -1434,8 +1395,6 @@ function drawDojo(ctx: Ctx, r: number, t: readonly number[]) {
 // HEROES
 // ---------------------------------------------------------------------------------------------
 function heroBase(ctx: Ctx, r: number, color: string, level: number) {
-  // star-studded hero pedestal
-  pedestal(ctx, r, color, level >= 20 ? 5 : 0);
   for (let i = 0; i < 3; i++) {
     star(ctx, -r * 0.5 + i * r * 0.5, r * 0.32, r * 0.12);
     ctx.fillStyle = level >= 10 ? '#ffd23c' : '#ffffff';

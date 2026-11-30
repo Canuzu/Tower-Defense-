@@ -159,7 +159,6 @@ export function play(mapId: string, diff: 'easy' | 'medium' | 'hard', prog?: Pro
     const roundNo = g.round;
     while (g.roundActive && guard++ < 60 * 600) {
       g.step(1 / 60);
-      if (g.frenzyReady) g.activateFrenzy();
       for (const t of g.towers) for (const ab of t.stats.abilities) if (g.abilityReady(t, ab.id) && g.enemies.length > 20) g.useAbility(t, ab);
     }
     onRound?.(g);

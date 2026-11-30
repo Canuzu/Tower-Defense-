@@ -119,6 +119,9 @@ interface Placing {
   startY: number;
   moved: boolean;
   pointerType: string;
+  /** where the current touch on the map went down (a tap vs. a drag) */
+  downX?: number;
+  downY?: number;
 }
 
 /** Combo sizes that get a short call-out on the centre stage while the combo is running. */
@@ -144,9 +147,6 @@ export class Hud {
   private cashPill!: HTMLElement;
   private roundEl!: HTMLElement;
   private roundSub!: HTMLElement;
-  private frenzyEl!: HTMLElement;
-  private frenzyFill!: HTMLElement;
-  private frenzyLbl!: HTMLElement;
   private barEl!: HTMLElement;
   private topEl!: HTMLElement;
   /** text lengths of the counters the top bar was last fitted for */
@@ -177,7 +177,6 @@ export class Hud {
   private fresh = new Set<string>();
   /** level-ups merged into one stage banner */
   private lvAcc: { from: number; to: number; rewards: LevelReward[]; at: number } | null = null;
-  private frenzyTips = 0;
   readonly stage: Stage;
   readonly progressFeed: ProgressFeed;
   readonly tips: Tips;
@@ -209,6 +208,7 @@ export class Hud {
   private lastBump = 0;
   private handEl: HTMLElement | null = null;
   private placing: Placing | null = null;
+  private cancelEl!: HTMLElement;
   private lastCash = -1;
   private lastLives = -1;
   private lastCombo = 0;
@@ -240,7 +240,14 @@ export class Hud {
     this.initFresh();
     this.whyEl = h('div', { class: 'place-why hidden', 'aria-live': 'polite' });
     this.pulseEl = h('div', { class: 'hud-pulse', 'aria-hidden': 'true' });
-    this.root.append(this.whyEl, this.pulseEl);
+    // while a bandit hangs on the finger: an X to put it back (Can: "mit einem X wieder abwählen")
+    this.cancelEl = h('button', { class: 'place-cancel', type: 'button', title: tr('Cancel'), 'aria-label': tr('Cancel') }, h('span', { class: 'x' }, '✕'), h('span', null, tr('Cancel')));
+    this.cancelEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.dropPlacing();
+    });
+    this.root.append(this.whyEl, this.pulseEl, this.cancelEl);
     this.fpsEl = h('div', { class: 'fps hidden' });
     this.root.append(this.fpsEl);
     if (game.sandbox) {
@@ -385,26 +392,13 @@ export class Hud {
     this.roundEl = h('span', { class: 'val' }, '1');
     this.roundSub = h('span', { class: 'sub' }, '');
     const roundPill = h('div', { class: 'pill round', title: tr('Round') }, img(starPortraitUrl('red'), 'ico'), h('span', { class: 'rv' }, this.roundEl, this.roundSub));
-    this.frenzyFill = h('div', { class: 'fill' });
-    this.frenzyLbl = h('span', { class: 'lbl' }, tr('FRENZY'));
-    this.frenzyEl = h(
-      'button',
-      { class: 'frenzy', type: 'button', title: tr('Fill the meter by shattering stars, then tap for 10s of {frenzy} (+50% attack speed)') },
-      h('div', { class: 'track' }, this.frenzyFill),
-      h('span', { class: 'bolt', html: BOLT_SVG }),
-      this.frenzyLbl,
-    );
-    this.frenzyEl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      this.tryFrenzy();
-    });
     // the combo runs as a small chip under the cash
     this.comboChip = h('span', { class: 'combo-chip hidden', 'aria-hidden': 'true' });
     this.cashPill.append(this.comboChip);
     // top right: only pause (game speed is the play button, settings are in the pause menu)
     this.pauseBtn = this.hudBtn(uiIcon('pause', '⏸'), tr('Pause (Esc)'), () => this.openPause(), 'pause');
-    this.topEl = h('div', { class: 'hud-top' }, this.livesPill, this.cashPill, roundPill, this.frenzyEl);
-    this.fadeEls = [this.livesPill, this.cashPill, roundPill, this.frenzyEl];
+    this.topEl = h('div', { class: 'hud-top' }, this.livesPill, this.cashPill, roundPill);
+    this.fadeEls = [this.livesPill, this.cashPill, roundPill];
     this.barEl = h('div', { class: 'hud-bar' }, this.topEl, h('div', { class: 'top-right' }, this.pauseBtn));
     // ink scrim so the counters read on bright map art
     this.root.append(h('div', { class: 'hud-scrim', 'aria-hidden': 'true' }), this.barEl);
@@ -480,6 +474,11 @@ export class Hud {
       }
       if (kind === 'hero' && this.game.hero) {
         this.select(this.game.hero);
+        return;
+      }
+      // the same card again: put the bandit back
+      if (this.placing && this.placing.kind === kind && this.placing.id === id) {
+        this.dropPlacing();
         return;
       }
       this.startPlacing(kind, id as TowerId | HeroId, e, true);
@@ -613,12 +612,6 @@ export class Hud {
         this.panelKey = '';
         this.lastCash = -1;
       }),
-      g.events.on('frenzyReady', () => {
-        // the meter pulses every time; the tip only the first couple of times
-        if (this.frenzyTips++ < 2) this.tips.show({ text: tr('{frenzy} is ready! Tap the meter!'), ms: 2200 });
-        audio.play('ready');
-      }),
-      g.events.on('frenzyStart', () => this.stage.show({ kind: 'action', text: tr('{frenzy}!'), sub: tr('+50% attack speed'), color: 'red' })),
       g.events.on('victory', () => this.host.onVictory()),
       g.events.on('gameOver', () => this.host.onDefeat()),
       g.events.on('lifeLost', (lives) => this.onLifeLost(lives)),
@@ -718,8 +711,10 @@ export class Hud {
     if (this.placing) {
       this.placing.dragging = true;
       this.placing.pointerType = e.pointerType;
+      this.placing.downX = e.clientX;
+      this.placing.downY = e.clientY;
       this.updateGhost(w.x, w.y, true);
-      if (e.pointerType === 'mouse') this.tryPlace();
+      if (e.pointerType === 'mouse') this.tryPlace(true);
       return;
     }
     if (this.game.collectAt(w.x, w.y, e.pointerType === 'mouse' ? 30 : 42)) return;
@@ -742,7 +737,9 @@ export class Hud {
   private onCanvasUp = (e: PointerEvent) => {
     if (!this.placing) return;
     if (e.pointerType !== 'mouse' && this.placing.dragging) {
-      this.tryPlace();
+      const p = this.placing;
+      const tap = p.downX !== undefined && Math.hypot(e.clientX - p.downX, e.clientY - (p.downY ?? 0)) < 12;
+      this.tryPlace(tap);
     }
   };
 
@@ -792,10 +789,6 @@ export class Hud {
       if (this.placing) this.cancelPlacing();
       else if (this.renderer.selected) this.select(null);
       else this.openPause();
-      return;
-    }
-    if (k === 'f') {
-      this.tryFrenzy();
       return;
     }
     const sel = this.renderer.selected;
@@ -999,11 +992,16 @@ export class Hud {
     el.style.transform = `translate(${Math.round(sx - w / 2)}px, ${Math.round(sy)}px)`;
   }
 
-  private tryPlace() {
+  /** `tap`: a quick tap (no drag) on a spot where the bandit can't stand puts it back instead. */
+  private tryPlace(tap = false) {
     const p = this.placing;
     const gh = this.renderer.ghost;
     if (!p || !gh) return;
     if (!gh.visible) return;
+    if (!gh.valid && tap) {
+      this.dropPlacing();
+      return;
+    }
     if (!gh.valid) {
       audio.play('error');
       haptic('medium');
@@ -1027,6 +1025,14 @@ export class Hud {
     }
     this.cancelPlacing();
     this.select(t);
+  }
+
+  /** The player put the bandit back (X, the same card again, a tap where it can't stand). */
+  private dropPlacing() {
+    if (!this.placing) return;
+    this.cancelPlacing();
+    audio.play('close');
+    haptic('light');
   }
 
   cancelPlacing() {
@@ -1477,7 +1483,7 @@ export class Hud {
     setText(s.dmg, String(dmg + (dmg > 0 ? t.buffs.damageAdd : 0)));
     if (s.pierce) setText(s.pierce, String(pierce + t.buffs.pierceAdd));
     if (s.rate) {
-      const rate = a.rate / t.rateFactor(this.game.time, this.game.frenzyT > 0);
+      const rate = a.rate / t.rateFactor(this.game.time);
       setText(s.rate, rate > 0 ? `${dec(1 / rate, rate < 1 ? 1 : 2)}/s` : '–');
     }
   }
@@ -1584,10 +1590,6 @@ export class Hud {
     audio.play('tab');
   }
 
-  private tryFrenzy() {
-    if (this.game.activateFrenzy()) haptic('heavy');
-  }
-
   private flashCash() {
     this.cashPill.classList.remove('hurt');
     void this.cashPill.offsetWidth;
@@ -1640,17 +1642,6 @@ export class Hud {
     if (barKey !== this.barKey) {
       this.barKey = barKey;
       this.fitBar();
-    }
-    // frenzy
-    const ready = g.frenzyReady;
-    toggle(this.frenzyEl, 'ready', ready);
-    toggle(this.frenzyEl, 'active', g.frenzyT > 0);
-    if (g.frenzyT > 0) {
-      this.frenzyFill.style.width = `${(g.frenzyT / g.frenzyDuration) * 100}%`;
-      setText(this.frenzyLbl, tr('{frenzy} {n}s', { n: Math.ceil(g.frenzyT) }));
-    } else {
-      this.frenzyFill.style.width = `${Math.min(100, (g.frenzyMeter / g.frenzyMax) * 100)}%`;
-      setText(this.frenzyLbl, tr(ready ? 'TAP: {frenzy}!' : 'FRENZY'));
     }
     // combo: a small chip under the cash; big combos get a call-out on the stage
     if (g.combo >= 10) {
@@ -1793,6 +1784,9 @@ export class Hud {
       setText(this.dockCount, String(groups.size));
       this.syncDockH();
     }
+    // abilities only fire while a round runs (not before the start, not while paused)
+    const live = g.abilitiesLive;
+    toggle(this.abilitiesEl, 'off', !live);
     let anyReady = false;
     for (const b of this.abilityBtns) {
       let best = Infinity;
@@ -1818,7 +1812,7 @@ export class Hud {
       setText(b.time, ready ? '' : `${Math.ceil(best)}`);
       toggle(b.n, 'hidden', cds.length < 2);
       if (cds.length > 1) setText(b.n, `${ready}/${cds.length}`);
-      if (ready > 0) anyReady = true;
+      if (ready > 0 && live) anyReady = true;
     }
     // the collapsed tab glows while something is ready to fire
     if (anyReady !== this.dockReady) {
@@ -1829,6 +1823,11 @@ export class Hud {
 
   private useAbility(id: string) {
     const g = this.game;
+    if (!g.abilitiesLive) {
+      audio.play('error');
+      this.tips.show({ text: tr('Abilities work once the round is running'), ms: 1800 });
+      return;
+    }
     if (id.startsWith('duo:')) {
       const d = g.duos.find((x) => 'duo:' + x.def.id === id && g.duoReady(x));
       if (!d || !g.useDuo(d)) {

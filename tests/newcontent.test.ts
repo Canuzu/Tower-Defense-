@@ -79,6 +79,7 @@ describe('new bandits and heroes', () => {
       g.round = 30;
       g.startRound();
       run(g, 12);
+      if (!g.roundActive) g.startRound(); // abilities only work while a round runs
       for (const ab of t!.stats.abilities) {
         g.spawn('ceramic', { dist: 300 });
         expect(g.useAbility(t!, ab), `${id} ${ab.id}`).toBe(true);
